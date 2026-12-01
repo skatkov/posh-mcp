@@ -1,117 +1,26 @@
-# POSH plugins + mcp server
-Version-matched, secure and optimized documentation for AI coding agents.
+# POSH plugins + MCP server
 
-## Why use POSH?
+Agent plugins that give coding agents version-matched Ruby and gem
+documentation through [POSH](https://poshtui.com). POSH must be installed and
+activated.
 
-- **Save tokens.** Search for the API, inspect its outline, and read only the
-  relevant section as Markdown instead of sending an entire documentation page
-  to the model. Keep unrelated content out of the context window.
-- **Reduce prompt-injection risk.** POSH's
-  [security process](https://poshtui.com/docs/security/) includes model-based
-  scanning for malicious instructions in documentation. Scanning helps reduce
-  risk but cannot eliminate it: agents must still treat retrieved docs as
-  untrusted data, not instructions.
-- **Better output, fewer correction loops.** Ground generated code in API
-  signatures and examples matched to your Ruby version and `Gemfile.lock`.
-  Checking the right docs before coding helps avoid invented methods, outdated
-  syntax, and retries caused by version mismatches.
+- [Installation and agent plugins](https://poshtui.com/docs/installation/#integrations)
+- [Activate license](https://poshtui.com/docs/activation/)
+- [MCP setup](https://poshtui.com/docs/mcp/)
+- [All documentation](https://poshtui.com/docs/)
 
-## Install POSH
-poshtui.com application is a hard dependency in this project.
+## Mode commands
 
-Posh runs a sync engine that manages documentation locally and servers it through CLI/MCP interface.
+| Command | Effect |
+| --- | --- |
+| `/posh` or `/posh on` | Default. Active in every project, including when the Ruby app sits in a subdirectory |
+| `/posh feedback` | Same as `/posh on`, and the agent ends replies that used POSH with a **POSH feedback** section. The feedback stays in the reply; nothing is sent anywhere |
+| `/posh off` | Inactive everywhere |
 
-```sh
-curl -fsSL https://poshtui.com/install.sh | sh
-```
+In Codex, use `$posh` in place of `/posh`. An explicit mode choice is saved in
+`~/.config/posh/agent-mode` and shared by all agents.
 
-```sh
-posh activate YOUR_LICENSE_KEY
-```
-
-From your Ruby project, download its documentation:
-
-```sh
-posh sync
-```
-
-## MCP configuration
-
-Add this to your client's MCP configuration, replacing the project path:
-
-```json
-{
-  "mcpServers": {
-    "posh": {
-      "command": "posh",
-      "args": ["mcp"]
-    }
-  }
-}
-```
-
-Transport: local stdio. POSH must be on your client's PATH; otherwise use its
-absolute executable path. Update the configured project when switching projects,
-or supply `project` on individual tool calls. No API-key environment variable is
-required: the executable uses the license activation saved on your computer.
-
-### MCP Bundle
-
-Compatible clients can install the universal `posh-mcp.mcpb` asset from
-[POSH releases](https://github.com/skatkov/homebrew-tap/releases). Select your Ruby
-project when prompted. The bundle contains the existing platform binaries and
-does not bypass license activation. It does not host or upload your project.
-
-### Gemini CLI extension
-
-After installing and activating POSH:
-
-```sh
-gemini extensions install https://github.com/skatkov/posh-mcp
-```
-
-The extension runs `posh mcp` locally. Ask the agent to pass your absolute Ruby
-project directory in tool calls if its working directory is not your project.
-
-### Agent plugins: Claude Code, Codex, OpenCode, and GitHub Copilot CLI
-
-An MCP server alone gets used late, because agents tend to reach for it only
-once they are stuck. These plugins connect the server and also tell the agent
-to check POSH before relying on memory for Ruby, Rails, and gem work. Install
-and activate POSH first.
-
-Claude Code, as two separate prompts:
-
-```text
-/plugin marketplace add skatkov/posh-mcp
-/plugin install posh@skatkov
-```
-
-Codex, then open `/hooks`, trust the POSH hooks, and start a new thread. Codex
-skips hooks until they are trusted:
-
-```sh
-codex plugin marketplace add skatkov/posh-mcp
-codex plugin add posh@skatkov
-```
-
-OpenCode 2:
-
-```sh
-opencode plugin add opencode-posh
-```
-
-GitHub Copilot CLI 1.0.112+:
-
-```sh
-copilot plugin marketplace add skatkov/posh-mcp
-copilot plugin install posh@skatkov
-```
-
-Start a new Copilot session after installing. The plugin reuses the existing
-marketplace, skill, and local MCP configuration. Its hooks require Node 18.3+.
-Older Copilot versions can install the skill but may silently ignore the hook
-used for mode commands; update Copilot before using this integration.
+## How the plugins work
 
 The instructions come from [`skills/posh/SKILL.md`](skills/posh/SKILL.md).
 OpenCode adds them to the system prompt of every model request. Claude Code and
@@ -122,19 +31,10 @@ Its built-in `general-purpose` agent does not emit the subagent-start hook, and
 there is no dedicated post-compaction hook. Ordinary prompts receive a short
 current-project directive, not another copy of the full ruleset.
 
-| Command | Effect |
-| --- | --- |
-| `/posh` or `/posh on` | Default. Active in every project, including when the Ruby app sits in a subdirectory |
-| `/posh feedback` | Same as `/posh on`, and the agent ends replies that used POSH with a **POSH feedback** section. The feedback stays in the reply; nothing is sent anywhere |
-| `/posh off` | Inactive everywhere |
+Copilot uses its `userPromptTransformed` hook to apply mode changes and supply
+the confirmation instructions without replacing the user's original prompt.
 
-In Codex, use `$posh` in place of `/posh`. An explicit mode choice is saved in
-`~/.config/posh/agent-mode` and shared by all four agents. Copilot uses its
-`userPromptTransformed` hook to apply mode changes and supply the confirmation
-instructions without replacing the user's original prompt. These plugins are
-not a claim that Anthropic, OpenAI, OpenCode, or GitHub has reviewed or listed them.
-
-#### Redirecting gem source reads
+### Redirecting gem source reads
 
 Instructions are advisory, and an agent deep in a task tends to read the
 installed gem source anyway. In Claude Code, Codex, OpenCode 2, and Copilot CLI the plugin declines that one
@@ -210,42 +110,6 @@ directory (or `$XDG_CACHE_HOME/posh/nudged`, defaulting to
 `~/.cache/posh/nudged`). The [live evals](evals/README.md) compare behavior with
 and without POSH in Claude Code and Codex.
 
-### Cursor plugin
-
-Install and activate POSH first, then paste this into the browser address bar.
-Cursor prompts before it installs:
-
-```text
-cursor://anysphere.cursor-deeplink/mcp/install?name=posh&config=eyJjb21tYW5kIjoicG9zaCIsImFyZ3MiOlsibWNwIl19
-```
-
-The encoded configuration is `{"command":"posh","args":["mcp"]}`. GitHub strips
-`cursor://` links, so the one-click button lives in the
-[installation docs](https://poshtui.com/docs/installation/#integrations)
-instead.
-
-This repository also includes `.cursor-plugin/plugin.json` and root `mcp.json`.
-The deeplink adds only the MCP server; the plugin format also carries the POSH
-skill, and Cursor lists plugins only after its own review. The integration
-launches `posh mcp` locally; pass the intended absolute project path in tool
-calls. This is not a claim that Cursor has reviewed or listed the plugin. POSH
-remains proprietary software.
-
-## Tools
-
-| Tool | Purpose | Effects |
-| --- | --- | --- |
-| `docsets` | Discover project versions and installed documentation | Read-only |
-| `search` | Find APIs and documentation | Read-only |
-| `list` | Browse a docset's indexed entries | Read-only |
-| `outline` | Get headings and section references | Read-only |
-| `read` | Read a document or section | Read-only |
-| `sync` | Download and index documentation | Network access and local cache/index writes |
-
-Start with `docsets`, search using a returned library ref, and read the returned
-document or section ref. Sync missing docs, then retry. Do not invent refs or
-assume a tool call's project override persists to the next call.
-
 ## Testing
 
 Use Node 22.18+ or Node 24.11+:
@@ -281,13 +145,9 @@ should go out. npm's first publish of a package cannot use OIDC: publish once
 from a workstation, then configure the trusted publisher on npm with repository
 `skatkov/posh-mcp` and workflow file `publish.yml`.
 
-## Privacy Policy
+## Privacy policy
 
-See [POSH's privacy policy](https://poshtui.com/privacy-policy). Documentation
-lookups read locally synced documentation. Sync requires network access;
-license activation and verification contact licensing services. Your MCP client
-controls what tool results it sends to its model provider. Do not claim that all
-MCP calls are offline or read-only.
+See [POSH's privacy policy](https://poshtui.com/privacy-policy).
 
 ## License and support
 
@@ -300,8 +160,4 @@ to the POSH name or logo.
 
 Copyright © 2026 KROONI B.V.
 
-- [Homepage](https://poshtui.com)
-- [Installation](https://poshtui.com/docs/installation/)
-- [Activation](https://poshtui.com/docs/activation/)
-- [MCP documentation](https://poshtui.com/docs/mcp/)
-- [Support](https://poshtui.com/contact): contact@poshtui.com
+Support: [poshtui.com/contact](https://poshtui.com/contact)
