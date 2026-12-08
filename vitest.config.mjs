@@ -8,7 +8,7 @@ export default defineConfig({
     testTimeout: 15000,
     coverage: {
       provider: 'v8',
-      include: ['shared/**/*.mjs', 'opencode/**/*.mjs', 'hooks/**/*.mjs', 'evals/**/*.mjs', 'scripts/**/*.mjs'],
+      include: ['shared/**/*.mjs', 'opencode/**/*.mjs', 'pi/**/*.mjs', 'pi-durable/**/*.mjs', 'hooks/**/*.mjs', 'evals/**/*.mjs', 'scripts/**/*.mjs'],
       reporter: ['text', 'html', 'json-summary'],
       reportsDirectory: 'reports/coverage',
     },

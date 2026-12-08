@@ -37,6 +37,9 @@ jobs:
           - target: copilot
             files: hooks/posh-copilot-hook.mjs
             dependencies: shared/lookup-policy.mjs
+          - target: pi
+            files: shared/posh-tools.mjs,pi/posh.mjs,pi-durable/posh.mjs
+            dependencies: shared/lookup-policy.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
