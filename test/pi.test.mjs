@@ -288,6 +288,17 @@ test('redirectPiToolCall normalizes leading @ paths, skips non-lookup tools lazi
     null,
   );
   assert.equal(untouched.mock.calls.length, 0);
+  assert.equal(
+    await redirectPiToolCall({
+      toolName: 'bash',
+      input: { command: 'bundle show kamal' },
+      sessionId: 'broken-cwd',
+      resolveCwd() {
+        throw new Error('ENOENT: cwd removed');
+      },
+    }),
+    null,
+  );
 });
 
 test('Pi extension registers and executes POSH tools with cwd, signal, and error propagation', async () => {

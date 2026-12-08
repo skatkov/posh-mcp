@@ -154,8 +154,13 @@ const piTools = { read: 'Read', grep: 'Grep', find: 'Glob', ls: 'Grep', bash: 'B
 export async function redirectPiToolCall({ toolName, input, sessionId, resolveCwd }) {
   const tool = Object.hasOwn(piTools, toolName) ? piTools[toolName] : null;
   if (!tool || !sessionId || !input || typeof input !== 'object' || Array.isArray(input)) return null;
-  const toolInput = toolName === 'read'
-    ? { file_path: stripAt(input.path) }
-    : { ...input, path: stripAt(input.path) };
-  return poshRedirect({ session_id: sessionId, cwd: await resolveCwd(), tool_name: tool, tool_input: toolInput });
+  try {
+    const cwd = await resolveCwd();
+    const toolInput = toolName === 'read'
+      ? { file_path: stripAt(input.path) }
+      : { ...input, path: stripAt(input.path) };
+    return await poshRedirect({ session_id: sessionId, cwd, tool_name: tool, tool_input: toolInput });
+  } catch {
+    return null;
+  }
 }
