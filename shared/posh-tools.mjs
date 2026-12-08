@@ -142,6 +142,12 @@ export async function runPoshTool(spec, params, { cwd, signal } = {}) {
     return { text: stdout.trimEnd(), isError: false };
   } catch (error) {
     if (signal?.aborted) throw error;
+    if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+      return {
+        text: 'POSH output exceeded the size limit. Narrow the call with posh_outline, limit, or offset.',
+        isError: true,
+      };
+    }
     const fallback = error.code === 'ENOENT' ? missingPoshMessage : error.message;
     return { text: error.stderr.trim() || error.stdout.trim() || fallback, isError: true };
   }

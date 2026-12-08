@@ -222,6 +222,12 @@ test('runPoshTool captures markdown output, errors, whitespace-only stderr, miss
     isError: true,
   });
 
+  installToolFixture(`"${process.execPath}" -e "process.stdout.write('a'.repeat(1100000))"`);
+  assert.deepEqual(await runPoshTool(byName.posh_read, { ref: 'gem:rails' }, { cwd }), {
+    text: 'POSH output exceeded the size limit. Narrow the call with posh_outline, limit, or offset.',
+    isError: true,
+  });
+
   installToolFixture(`sleep 5`);
   const controller = new AbortController();
   controller.abort();
