@@ -3,8 +3,7 @@
 // and provides /posh [on|off|feedback].
 
 import { guidance, ruleset, setMode } from '../shared/agent-lifecycle.mjs';
-import { poshRedirect } from '../shared/lookup-policy.mjs';
-import { mapPiToolCall, poshTools, runPoshTool } from '../shared/posh-tools.mjs';
+import { poshTools, redirectPiToolCall, runPoshTool } from '../shared/posh-tools.mjs';
 
 const modes = ['on', 'off', 'feedback'];
 
@@ -51,19 +50,17 @@ export default function posh(pi) {
   });
 
   pi.on('tool_call', async (event, ctx) => {
-    const mapped = mapPiToolCall(event.toolName, event.input);
-    if (!mapped) return;
     let sessionId;
     try {
       sessionId = ctx.sessionManager.getSessionId();
     } catch {
       // Missing or broken session state fails open.
     }
-    if (!sessionId) return;
-    const reason = await poshRedirect({
-      session_id: `pi-${sessionId}`,
-      cwd: ctx.cwd,
-      ...mapped,
+    const reason = await redirectPiToolCall({
+      toolName: event.toolName,
+      input: event.input,
+      sessionId: sessionId ? `pi-${sessionId}` : null,
+      resolveCwd: () => ctx.cwd,
     });
     if (reason) return { block: true, reason };
   });
