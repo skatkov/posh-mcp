@@ -142,10 +142,8 @@ export async function runPoshTool(spec, params, { cwd, signal } = {}) {
     return { text: stdout.trimEnd(), isError: false };
   } catch (error) {
     if (signal?.aborted) throw error;
-    const output = error.stderr.trim() || error.stdout.trim();
-    if (output) return { text: output, isError: true };
-    if (error.code === 'ENOENT') return { text: missingPoshMessage, isError: true };
-    return { text: error.message, isError: true };
+    const fallback = error.code === 'ENOENT' ? missingPoshMessage : error.message;
+    return { text: error.stderr.trim() || error.stdout.trim() || fallback, isError: true };
   }
 }
 
