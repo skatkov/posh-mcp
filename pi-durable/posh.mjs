@@ -44,18 +44,12 @@ async function runInEnv(env, spec, args, cwd, context) {
     },
     context,
   );
-  if (!result.ok) {
-    if (context.abortSignal?.aborted) throw result.error;
-    if (result.error.code === 'spawn_error') return { text: missingPoshMessage, isError: true };
-    return { text: stderr.trim() || stdout.trim() || result.error.message, isError: true };
-  }
-  if (result.value.exitCode !== 0) {
-    return {
-      text: stderr.trim() || stdout.trim() || `Command exited with code ${result.value.exitCode}`,
-      isError: true,
-    };
-  }
-  return { text: stdout.trimEnd(), isError: false };
+  if (!result.ok && context.abortSignal?.aborted) throw result.error;
+  if (result.ok && result.value.exitCode === 0) return { text: stdout.trimEnd(), isError: false };
+  const fallback = !result.ok
+    ? (result.error.code === 'spawn_error' ? missingPoshMessage : result.error.message)
+    : `Command exited with code ${result.value.exitCode}`;
+  return { text: stderr.trim() || stdout.trim() || fallback, isError: true };
 }
 
 export function createPoshExtension(options = {}) {
