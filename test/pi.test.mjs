@@ -216,8 +216,18 @@ test('runPoshTool captures markdown output, errors, whitespace-only stderr, miss
   assert.equal(silentFailure.isError, true);
   assert.match(silentFailure.text, /Command failed/);
 
+  installToolFixture(`printf 'ok\\n'`);
+  const missingCwd = await runPoshTool(byName.posh_docsets, {}, { cwd: path.join(tmp, 'does-not-exist') });
+  assert.equal(missingCwd.isError, true);
+  assert.notEqual(missingCwd.text, MISSING_POSH);
+  assert.match(missingCwd.text, /ENOENT/);
+
   vi.stubEnv('PATH', fs.mkdtempSync(path.join(tmp, 'empty-bin-')));
   assert.deepEqual(await runPoshTool(byName.posh_docsets, {}, { cwd }), {
+    text: MISSING_POSH,
+    isError: true,
+  });
+  assert.deepEqual(await runPoshTool(byName.posh_docsets, {}), {
     text: MISSING_POSH,
     isError: true,
   });

@@ -1,5 +1,6 @@
 // Shared POSH CLI tool definitions, runner, and Pi tool-call redirect translation.
 
+import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { poshRedirect } from './lookup-policy.mjs';
@@ -148,7 +149,9 @@ export async function runPoshTool(spec, params, { cwd, signal } = {}) {
         isError: true,
       };
     }
-    const fallback = error.code === 'ENOENT' ? missingPoshMessage : error.message;
+    const fallback = error.code === 'ENOENT' && (!cwd || fs.existsSync(cwd))
+      ? missingPoshMessage
+      : error.message;
     return { text: error.stderr.trim() || error.stdout.trim() || fallback, isError: true };
   }
 }
