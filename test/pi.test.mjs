@@ -459,10 +459,6 @@ test('Pi tool_call redirects gem lookups once per gem per session and fails open
   );
 });
 
-function execInEnv(tool, cwd, exec, { args = {}, context = {} } = {}) {
-  return tool.execute(args, { conversationId: 1, env: { cwd, exec } }, context);
-}
-
 test('pi-durable extension exposes namespace, dynamic section, and tool metadata', () => {
   const ext = createPoshExtension();
   assert.equal(ext.name, 'posh');
@@ -489,107 +485,7 @@ test('pi-durable extension exposes namespace, dynamic section, and tool metadata
   }
 });
 
-test('pi-durable extension executes tools through ExecutionEnv.exec when attached', async () => {
-  const envCwd = project('Gemfile');
-  const ext = createPoshExtension();
-  const searchTool = ext.tools.find((tool) => tool.name === 'posh_search');
-  const docsetsTool = ext.tools.find((tool) => tool.name === 'posh_docsets');
-  const syncTool = ext.tools.find((tool) => tool.name === 'posh_sync');
-
-  const execCalls = [];
-  const execCtx = { abortSignal: new AbortController().signal };
-  const envResult = await execInEnv(
-    searchTool,
-    envCwd,
-    async (command, options, context) => {
-      execCalls.push({ command, cwd: options.cwd, inheritEnv: options.inheritEnv, context });
-      options.onOutput('ignored warning\n', context, { stream: 'stderr' });
-      options.onOutput('## Result\n\n', context, { stream: 'stdout' });
-      return { ok: true, value: { exitCode: 0 } };
-    },
-    { args: { query: 'has_many', ref: 'gem:activerecord' }, context: execCtx },
-  );
-  assert.deepEqual(envResult, { output: [{ type: 'text', text: '## Result' }] });
-  assert.equal('isError' in envResult, false);
-  assert.deepEqual(execCalls, [
-    {
-      command: ['posh', 'search', '--markdown', '--ref', 'gem:activerecord', '--', 'has_many'],
-      cwd: envCwd,
-      inheritEnv: true,
-      context: execCtx,
-    },
-  ]);
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async (_cmd, options, context) => {
-      options.onOutput('stderr fail\n', context, { stream: 'stderr' });
-      options.onOutput('stdout text\n', context, { stream: 'stdout' });
-      return { ok: true, value: { exitCode: 2 } };
-    }),
-    { output: [{ type: 'text', text: 'stderr fail' }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async (_cmd, options, context) => {
-      options.onOutput('  \n', context, { stream: 'stderr' });
-      options.onOutput('stdout fail\n', context, { stream: 'stdout' });
-      return { ok: true, value: { exitCode: 1 } };
-    }),
-    { output: [{ type: 'text', text: 'stdout fail' }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async () => ({ ok: true, value: { exitCode: 7 } })),
-    { output: [{ type: 'text', text: 'Command exited with code 7' }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async () => ({
-      ok: false,
-      error: Object.assign(new Error('ENOENT'), { code: 'spawn_error' }),
-    })),
-    { output: [{ type: 'text', text: MISSING_POSH }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(
-      docsetsTool,
-      envCwd,
-      async () => ({ ok: false, error: Object.assign(new Error('Command aborted'), { code: 'aborted' }) }),
-      { context: { abortSignal: new AbortController().signal } },
-    ),
-    { output: [{ type: 'text', text: 'Command aborted' }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async (_cmd, options, context) => {
-      options.onOutput('partial err\n', context, { stream: 'stderr' });
-      return { ok: false, error: Object.assign(new Error('timed out'), { code: 'timeout' }) };
-    }),
-    { output: [{ type: 'text', text: 'partial err' }], isError: true },
-  );
-
-  assert.deepEqual(
-    await execInEnv(docsetsTool, envCwd, async (_cmd, options, context) => {
-      options.onOutput('partial out\n', context, { stream: 'stdout' });
-      return { ok: false, error: Object.assign(new Error('timed out'), { code: 'timeout' }) };
-    }),
-    { output: [{ type: 'text', text: 'partial out' }], isError: true },
-  );
-
-  const envAborted = new AbortController();
-  envAborted.abort();
-  const abortError = Object.assign(new Error('aborted'), { code: 'aborted' });
-  await assert.rejects(
-    () =>
-      execInEnv(syncTool, envCwd, async () => ({ ok: false, error: abortError }), {
-        context: { abortSignal: envAborted.signal },
-      }),
-    (err) => err === abortError,
-  );
-});
-
-test('pi-durable extension falls back to local posh CLI and resolves cwd in priority order', async () => {
+test('pi-durable extension runs the local posh CLI and resolves cwd in priority order', async () => {
   const envCwd = project('Gemfile');
   const agentCwd = project('Gemfile');
   const optionCwd = project('Gemfile');

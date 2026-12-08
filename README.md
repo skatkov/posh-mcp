@@ -85,9 +85,8 @@ text, and atomic retry markers. The adapters only translate their host contracts
 - [`pi-durable/posh.mjs`](pi-durable/posh.mjs) exports `poshExtension` (default)
   and `createPoshExtension({ cwd })` (`import posh from 'opencode-posh/pi-durable'`)
   for `@earendil-works/pi-durable`'s `registry.install(...)`. It provides the same
-  `posh_*` tools (running through `api.env.exec` when an `ExecutionEnv` is
-  attached, or locally otherwise), a dynamic `posh` prompt section, and a
-  `ToolTask` `beforeTool` redirect hook with no runtime dependency on
+  local `posh_*` tools, a dynamic `posh` prompt section, and a `ToolTask`
+  `beforeTool` redirect hook with no runtime dependency on
   `@earendil-works/pi-durable`.
 
 The policy uses Node's standard library, with no runtime parsing dependencies or

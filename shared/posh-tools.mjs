@@ -6,7 +6,7 @@ import { poshRedirect } from './lookup-policy.mjs';
 
 const execute = promisify(execFile);
 
-export const missingPoshMessage =
+const missingPoshMessage =
   'The posh command is not on PATH. Install POSH first: https://poshtui.com/docs/installation/';
 
 const projectProperty = {
