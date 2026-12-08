@@ -586,6 +586,22 @@ test('pi-durable ToolTask beforeTool redirects gem lookups once per conversation
   );
   assert.match(otherConversation.block, /gem:kamal 2\.12\.0/);
 
+  const freshRun = createPoshExtension();
+  const freshRunBlocked = await freshRun.hooks[0].handlers.beforeTool(
+    { name: 'read', arguments: { path: gemFile } },
+    { conversationId: 1, async snapshot() { return { cwd }; } },
+    {},
+  );
+  assert.match(freshRunBlocked.block, /gem:kamal 2\.12\.0/);
+
+  const persistedA = createPoshExtension({ sessionId: 'durable-run' });
+  const persistedB = createPoshExtension({ sessionId: 'durable-run' });
+  assert.match(
+    (await persistedA.hooks[0].handlers.beforeTool({ name: 'read', arguments: { path: gemFile } }, api, {})).block,
+    /gem:kamal 2\.12\.0/,
+  );
+  assert.equal(await persistedB.hooks[0].handlers.beforeTool({ name: 'read', arguments: { path: gemFile } }, api, {}), undefined);
+
   const bashBlocked = await beforeTool({ name: 'bash', arguments: { command: 'bundle show rails' } }, api, {});
   assert.match(bashBlocked.block, /gem:rails 8\.1\.4\.1/);
 

@@ -1,6 +1,7 @@
 // POSH extension for pi-durable (@earendil-works/pi-durable): registers POSH tools,
 // injects a dynamic <posh> system prompt section, and redirects gem source reads via ToolTask.beforeTool.
 
+import { randomUUID } from 'node:crypto';
 import { guidance } from '../shared/agent-lifecycle.mjs';
 import { poshTools, redirectPiToolCall, runPoshTool } from '../shared/posh-tools.mjs';
 
@@ -24,6 +25,7 @@ async function resolveCwd(api, context, fallbackCwd) {
 }
 
 export function createPoshExtension(options = {}) {
+  const sessionScope = options.sessionId || randomUUID();
   return {
     name: 'posh',
     namespace: {
@@ -58,7 +60,7 @@ export function createPoshExtension(options = {}) {
             const reason = await redirectPiToolCall({
               toolName: call?.name,
               input: call?.arguments,
-              sessionId: api?.conversationId ? `pi-durable-${api.conversationId}` : null,
+              sessionId: api?.conversationId ? `pi-durable-${sessionScope}-${api.conversationId}` : null,
               resolveCwd: () => resolveCwd(api, context, options.cwd),
             });
             if (reason) return { block: reason };

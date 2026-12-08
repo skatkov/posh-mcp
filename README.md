@@ -83,7 +83,7 @@ text, and atomic retry markers. The adapters only translate their host contracts
   and blocks matching `read`, `grep`, `find`, `ls`, and `bash` calls once per gem
   per session in `tool_call`.
 - [`pi-durable/posh.mjs`](pi-durable/posh.mjs) exports `poshExtension` (default)
-  and `createPoshExtension({ cwd })` (`import posh from 'opencode-posh/pi-durable'`)
+  and `createPoshExtension({ cwd, sessionId })` (`import posh from 'opencode-posh/pi-durable'`)
   for `@earendil-works/pi-durable`'s `registry.install(...)`. It provides the same
   local `posh_*` tools, a dynamic `posh` prompt section, and a `ToolTask`
   `beforeTool` redirect hook with no runtime dependency on
