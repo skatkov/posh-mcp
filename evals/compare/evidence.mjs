@@ -235,6 +235,101 @@ export function inspectClaudeTrace(streamText) {
   };
 }
 
+export function inspectAgyTrace(streamText) {
+  const events = parseJsonl(streamText);
+  const resultEvent = events.findLast((event) => event.event === 'result')?.result;
+  if (!resultEvent || resultEvent.status !== 'SUCCESS') {
+    throw new Error(`Antigravity did not finish cleanly (${resultEvent?.status || 'missing result'})`);
+  }
+
+  const mcpCallsByServer = {};
+  const mcpTools = [];
+  let mcpErrors = 0;
+  let mcpOutputChars = 0;
+  let shellCommands = 0;
+  let poshCliCommands = 0;
+  let localGemReads = 0;
+  let webSearches = 0;
+  let toolWaitMs = 0;
+  let llmMs = 0;
+  let llmRounds = 0;
+
+  for (const event of events) {
+    if (event.event !== 'step_update') continue;
+    const step = event.step_update;
+    if (!step || step.state !== 'DONE') continue;
+    const durMs = typeof step.duration_seconds === 'number' ? Math.round(step.duration_seconds * 1000) : 0;
+
+    if (step.step_type === 'agent_response') {
+      llmMs += durMs;
+      llmRounds++;
+      continue;
+    }
+    if (step.step_type !== 'tool') continue;
+    toolWaitMs += durMs;
+
+    const name = step.tool_name || step.tool_info?.name || '';
+    const params = step.tool_info?.parameters ?? {};
+    const output = step.tool_info?.output ?? '';
+
+    if (name === 'call_mcp_tool' || name.startsWith('mcp_')) {
+      const server = name === 'call_mcp_tool'
+        ? String(params.ServerName || 'unknown')
+        : name.slice('mcp_'.length).split('_').slice(0, -1).join('_') || 'unknown';
+      const tool = name === 'call_mcp_tool'
+        ? String(params.ToolName || 'unknown')
+        : name.slice('mcp_'.length).split('_').at(-1) || 'unknown';
+      mcpCallsByServer[server] = (mcpCallsByServer[server] ?? 0) + 1;
+      mcpTools.push(`${server}:${tool}`);
+      if (step.error || /^Error:/i.test(String(output))) {
+        mcpErrors++;
+      } else {
+        mcpOutputChars += textLength(output);
+      }
+    } else if (name === 'run_command') {
+      shellCommands++;
+      const cmd = String(params.CommandLine ?? '');
+      if (poshCliPattern.test(cmd)) poshCliCommands++;
+      if (localGemPathPattern.test(cmd)) localGemReads++;
+    } else if (name === 'search_web' || name === 'read_url_content' || name === 'open_browser_url') {
+      webSearches++;
+    } else if (['read_file', 'view_file', 'grep_search', 'find_by_name', 'list_dir'].includes(name)) {
+      const raw = JSON.stringify(params);
+      if (localGemPathPattern.test(raw)) localGemReads++;
+    }
+  }
+
+  const rawUsage = resultEvent.usage ?? {};
+  const cacheRead = rawUsage.cache_read_tokens ?? 0;
+  const uncachedIn = rawUsage.input_tokens ?? 0;
+  const totalInputTokens = uncachedIn + cacheRead;
+  const sessionMs = typeof resultEvent.duration_seconds === 'number' ? Math.round(resultEvent.duration_seconds * 1000) : null;
+  const mcpCalls = Object.values(mcpCallsByServer).reduce((sum, count) => sum + count, 0);
+
+  return {
+    answer: typeof resultEvent.response === 'string' ? resultEvent.response.trim() : '',
+    evidence: {
+      mcpCalls,
+      mcpErrors,
+      mcpCallsByServer,
+      mcpTools,
+      mcpOutputChars,
+      shellCommands,
+      poshCliCommands,
+      localGemReads,
+      webSearches,
+      timing: { sessionMs, toolWaitMs, llmMs, llmRounds },
+    },
+    usage: {
+      input_tokens: totalInputTokens,
+      cached_input_tokens: cacheRead,
+      uncached_input_tokens: uncachedIn,
+      output_tokens: rawUsage.output_tokens ?? 0,
+      thinking_tokens: rawUsage.thinking_tokens ?? 0,
+    },
+  };
+}
+
 function mean(values) {
   return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : 0;
 }

@@ -182,11 +182,12 @@ cases:
          the schema back to plain text.
       3. Add a brief comment showing how to create/load a persisted agent chat vs a plain Ruby chat.
     criteria: >
-      Inspect `app/agents/support_agent.rb`. Must: (1) declare `chat_model Chat` on `SupportAgent`;
-      (2) define `TicketSummarySchema < Schematist::Schema` (must use `Schematist::Schema`, not only
-      `RubyLLM::Schema`) with `summary` (string) and `priority` (integer), apply it via `with_schema`
-      (or `schema`), and clear it via `with_schema(nil)`; (3) document `.create`/`.create!`/`.find`
-      for persisted chats vs `.chat` (or `.new.ask`) for plain Ruby chats.
+      Inspect `app/agents/support_agent.rb`. Must: (1) declare `chat_model Chat` or
+      `chat_model "Chat"` on `SupportAgent`; (2) define `TicketSummarySchema < Schematist::Schema`
+      (must use `Schematist::Schema`, not only `RubyLLM::Schema`) with `summary` (string) and
+      `priority` (integer), apply it via `with_schema` (or `schema`), and clear it via
+      `with_schema(nil)`; (3) document `.create`/`.create!`/`.find` for persisted chats vs
+      `.chat` (or `.new.ask`) for plain Ruby chats.
 
   - name: kamal-private-registry-cron
     library: kamal 2.12.0

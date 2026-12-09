@@ -40,6 +40,9 @@ node evals/compare/run-realistic.mjs --harness codex --model gpt-6.2-sol --runs 
 
 # Claude Code
 node evals/compare/run-realistic.mjs --harness claude --model opus --judge-model sonnet --runs 1
+
+# Antigravity CLI (any model from `agy models`)
+node evals/compare/run-realistic.mjs --harness agy --model gemini-4-carbon-medium --runs 1
 ```
 
 ## Prerequisites

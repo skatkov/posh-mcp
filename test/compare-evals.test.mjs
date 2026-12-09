@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import { parse } from 'yaml';
-import { inspectClaudeTrace, inspectCompareTrace, renderMarkdownSummary, summarizeComparison } from '../evals/compare/evidence.mjs';
+import { inspectAgyTrace, inspectClaudeTrace, inspectCompareTrace, renderMarkdownSummary, summarizeComparison } from '../evals/compare/evidence.mjs';
 import { inspectRealisticSignals, renderRealisticSummary } from '../evals/compare/run-realistic.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -254,4 +254,46 @@ test('realistic suite defines 5 coding tasks and inspectRealisticSignals counts 
   });
   assert.match(md, /\| posh-mcp-only \| 1\/1 \(100%\) \| 0\/1 \(0%\) \| 0 \|/);
   assert.match(md, /\| posh-plugin \| 1\/1 \(100%\) \| 1\/1 \(100%\) \| 1 \|/);
+});
+
+test('inspectAgyTrace parses Antigravity stream-json MCP calls, web searches, gem reads, and timing', () => {
+  const stream = jsonl(
+    { event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', duration_seconds: 1.5 } },
+    {
+      event: 'step_update',
+      step_update: {
+        step_type: 'tool', state: 'DONE', tool_name: 'call_mcp_tool', duration_seconds: 0.4,
+        tool_info: { parameters: { ServerName: 'posh_docs', ToolName: 'search' }, output: 'Pagy::Method' },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        step_type: 'tool', state: 'DONE', tool_name: 'mcp_context7_context7_query-docs', duration_seconds: 0.5,
+        tool_info: { parameters: { query: 'pagy' }, output: 'series_nav' },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        step_type: 'tool', state: 'DONE', tool_name: 'search_web', duration_seconds: 1.2,
+        tool_info: { parameters: { query: 'pagy 43' }, output: 'results' },
+      },
+    },
+    {
+      event: 'result',
+      result: {
+        status: 'SUCCESS', response: 'Updated Pagy controller.', duration_seconds: 3.1,
+        usage: { input_tokens: 1000, cache_read_tokens: 5000, output_tokens: 120, thinking_tokens: 40 },
+      },
+    },
+  );
+  const parsed = inspectAgyTrace(stream);
+  assert.equal(parsed.answer, 'Updated Pagy controller.');
+  assert.equal(parsed.evidence.mcpCalls, 2);
+  assert.equal(parsed.evidence.mcpErrors, 0);
+  assert.equal(parsed.evidence.mcpOutputChars, 'Pagy::Method'.length + 'series_nav'.length);
+  assert.equal(parsed.evidence.webSearches, 1);
+  assert.equal(parsed.usage.input_tokens, 6000);
+  assert.equal(parsed.usage.output_tokens, 120);
 });
