@@ -8,7 +8,9 @@
     "documentation",
     "mcp",
     "opencode",
-    "opencode-plugin"
+    "opencode-plugin",
+    "pi",
+    "pi-package"
   ],
   "license": "MIT",
   "homepage": "https://poshtui.com",
@@ -22,16 +24,31 @@
   "type": "module",
   "main": "./opencode/posh.mjs",
   "exports": {
-    ".": "./opencode/posh.mjs"
+    ".": "./opencode/posh.mjs",
+    "./pi": "./pi/posh.mjs",
+    "./pi-durable": "./pi-durable/posh.mjs"
+  },
+  "pi": {
+    "extensions": [
+      "./pi/posh.mjs"
+    ]
   },
   "files": [
     "opencode/",
+    "pi/",
+    "pi-durable/",
     "shared/",
     "skills/",
+    "CHANGELOG.md",
     "LICENSE-POSH"
   ],
   "peerDependencies": {
     "@opencode/plugin": "^2.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@opencode/plugin": "2.3.0",

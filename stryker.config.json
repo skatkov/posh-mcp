@@ -3,7 +3,10 @@
   "mutate": [
     "shared/lookup-policy.mjs",
     "shared/agent-lifecycle.mjs",
+    "shared/posh-tools.mjs",
     "opencode/posh.mjs",
+    "pi/posh.mjs",
+    "pi-durable/posh.mjs",
     "hooks/posh-pre-tool-use.mjs",
     "hooks/posh-copilot-hook.mjs",
     "evals/check-evidence.mjs"

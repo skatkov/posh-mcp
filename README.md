@@ -23,7 +23,9 @@ In Codex, use `$posh` in place of `/posh`. An explicit mode choice is saved in
 ## How the plugins work
 
 The instructions come from [`skills/posh/SKILL.md`](skills/posh/SKILL.md).
-OpenCode adds them to the system prompt of every model request. Claude Code and
+OpenCode adds them to the system prompt of every model request. Pi adds them as a
+`posh` system-prompt section on `before_agent_start`, and `pi-durable` exposes
+them as a dynamic `posh` prompt section. Claude Code and
 Codex have no plugin API for the system prompt, so they receive them as hidden
 context at session start, after compaction, and when a subagent starts.
 Copilot receives them at session start/resume and when supported subagents start.
@@ -37,7 +39,8 @@ the confirmation instructions without replacing the user's original prompt.
 ### Redirecting gem source reads
 
 Instructions are advisory, and an agent deep in a task tends to read the
-installed gem source anyway. In Claude Code, Codex, OpenCode 2, and Copilot CLI the plugin declines that one
+installed gem source anyway. In Claude Code, Codex, OpenCode 2, Copilot CLI,
+Pi, and `pi-durable` the plugin declines that one
 call and says what to run instead: reading a gem's source, or fetching its
 documentation over HTTP, is declined once per gem per session when POSH has a
 docset for that gem in this project.
@@ -52,7 +55,7 @@ Gems with no local docs, git-sourced gems, lookups outside Ruby projects,
 and `/posh off` are left alone. A broad search of the gem tree gets one
 separate nudge when any locked gem has local docs.
 
-All four harnesses run the same JavaScript policy in [`shared/lookup-policy.mjs`](shared/lookup-policy.mjs).
+All harnesses run the same JavaScript policy in [`shared/lookup-policy.mjs`](shared/lookup-policy.mjs).
 It owns lookup classification, mode and project checks, POSH discovery, redirect
 text, and atomic retry markers. The adapters only translate their host contracts:
 
@@ -73,6 +76,18 @@ text, and atomic retry markers. The adapters only translate their host contracts
   locate the intended Ruby project explicitly instead of reusing an earlier path.
   It emits a native denial for redirects. Its shell launcher exits successfully
   even if Node fails, because Copilot otherwise denies calls on hook crashes.
+- [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install git:github.com/skatkov/posh-mcp`
+  or `pi install npm:opencode-posh`). It registers the six `posh_*` tools over the
+  local `posh` CLI via [`shared/posh-tools.mjs`](shared/posh-tools.mjs), sets the
+  `posh` system prompt section on `before_agent_start`, provides `/posh [on|off|feedback]`,
+  and blocks matching `read`, `grep`, `find`, `ls`, and `bash` calls once per gem
+  per session in `tool_call`.
+- [`pi-durable/posh.mjs`](pi-durable/posh.mjs) exports `poshExtension` (default)
+  and `createPoshExtension({ cwd, sessionId })` (`import posh from 'opencode-posh/pi-durable'`)
+  for `@earendil-works/pi-durable`'s `registry.install(...)`. It provides the same
+  local `posh_*` tools, a dynamic `posh` prompt section, and a `ToolTask`
+  `beforeTool` redirect hook with no runtime dependency on
+  `@earendil-works/pi-durable`.
 
 The policy uses Node's standard library, with no runtime parsing dependencies or
 Ruby subprocesses. Claude/Codex interception requires Node 18.3+ on the hook's PATH.
@@ -94,14 +109,15 @@ RubyGems path overrides are not detected.
 Web lookups use the actual URL host and path, not embedded links in a query or fragment.
 
 Claude Code alone supports `POSH_HOOK_DECISION=ask` to request approval instead
-of declining the lookup. Codex does not support that response; Codex, Copilot, and OpenCode
+of declining the lookup. Codex does not support that response; Codex, Copilot,
+OpenCode, Pi, and `pi-durable`
 always use a one-time denial followed by an allowed retry. In Codex, review the
 new hooks in `/hooks` after updating. Hosted tools such as Codex's web search
 do not pass through local tool hooks and are not intercepted.
 
 OpenCode requires the 2.3+ plugin SDK; it supplies the runtime SDK, while the
-repository pins a development copy for adapter tests. Claude, Codex, and Copilot
-hooks do not need the OpenCode SDK. Claude/Codex lifecycle guidance and mode
+repository pins a development copy for adapter tests. Claude, Codex, Copilot,
+Pi, and `pi-durable` integrations do not need the OpenCode SDK. Claude/Codex lifecycle guidance and mode
 commands still work without Node; only their lookup interception is skipped
 when it is unavailable. Copilot skips all hooks without Node.
 
