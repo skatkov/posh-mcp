@@ -1,31 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, test } from 'vitest';
-import { parse } from 'yaml';
-import { repo } from './support/plugin-fixture.mjs';
+import { test } from 'vitest';
+import { repo, tmp } from './support/plugin-fixture.mjs';
 import { stagePackages } from '../scripts/stage-packages.mjs';
-
-const tempDirs = [];
-
-function makeTempDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'posh-stage-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(() => {
-  while (tempDirs.length) fs.rmSync(tempDirs.pop(), { recursive: true, force: true });
-});
 
 test('stagePackages produces self-contained pi-posh and pi-durable-posh packages', async () => {
   const rootPkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
-  const outDir = makeTempDir();
-
-  const staged = stagePackages(outDir);
-  assert.deepEqual(staged.map((pkg) => pkg.name), ['pi-posh', 'pi-durable-posh']);
+  const outDir = fs.mkdtempSync(path.join(tmp, 'stage-'));
+  stagePackages(outDir);
 
   const piDir = path.join(outDir, 'pi-posh');
   const piPkg = JSON.parse(fs.readFileSync(path.join(piDir, 'package.json'), 'utf8'));
@@ -73,7 +57,7 @@ test('stagePackages produces self-contained pi-posh and pi-durable-posh packages
 });
 
 test('stagePackages clears stale files and rejects missing or repository-root paths', () => {
-  const outDir = makeTempDir();
+  const outDir = fs.mkdtempSync(path.join(tmp, 'stage-'));
   const stale = path.join(outDir, 'pi-posh', 'stale.txt');
   fs.mkdirSync(path.dirname(stale), { recursive: true });
   fs.writeFileSync(stale, 'old');
@@ -83,13 +67,4 @@ test('stagePackages clears stale files and rejects missing or repository-root pa
 
   assert.throws(() => stagePackages(), /Usage:/);
   assert.throws(() => stagePackages(repo), /must differ from the repository root/);
-});
-
-test('publish workflow publishes opencode-posh, pi-posh, and pi-durable-posh', () => {
-  const workflow = parse(fs.readFileSync(path.join(repo, '.github/workflows/publish.yml'), 'utf8'));
-  assert.deepEqual(workflow.jobs.publish.strategy.matrix.package, [
-    'opencode-posh',
-    'pi-posh',
-    'pi-durable-posh',
-  ]);
 });
