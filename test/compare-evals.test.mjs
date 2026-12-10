@@ -4,13 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import { parse } from 'yaml';
-import { inspectAgyTrace, inspectClaudeTrace, inspectCompareTrace, renderMarkdownSummary, summarizeComparison } from '../evals/compare/evidence.mjs';
-import { inspectRealisticSignals, renderRealisticSummary } from '../evals/compare/run-realistic.mjs';
+import {
+  inspectAgyTrace,
+  inspectClaudeTrace,
+  inspectCodexTrace,
+  renderMarkdownSummary,
+  summarizeComparison,
+} from '../evals/compare/evidence.mjs';
+import { harnesses, normalizeArm } from '../evals/compare/harnesses.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsonl = (...events) => events.map((event) => JSON.stringify(event)).join('\n');
 
-test('comparison suite YAML defines fixture docsets, 6 guide/feature cases, 4 method lookups, and typo control', () => {
+test('isolated suite YAML defines fixture docsets, 6 guide/feature cases, 4 method lookups, and typo control', () => {
   const suite = parse(fs.readFileSync(path.join(repo, 'evals/compare/cases.yaml'), 'utf8'));
   assert.equal(suite.fixture.required_posh_docsets.length, 6);
   assert.equal(suite.cases.length, 11);
@@ -26,7 +32,30 @@ test('comparison suite YAML defines fixture docsets, 6 guide/feature cases, 4 me
   }
 });
 
-test('inspectCompareTrace extracts MCP calls, errors, output size, shell reads, and token usage', () => {
+test('realistic suite YAML defines 5 coding tasks with valid target files', () => {
+  const suite = parse(fs.readFileSync(path.join(repo, 'evals/compare/realistic-cases.yaml'), 'utf8'));
+  assert.equal(suite.cases.length, 5);
+  for (const spec of suite.cases) {
+    assert.ok(Array.isArray(spec.target_files) && spec.target_files.length >= 1);
+    for (const rel of spec.target_files) assert.ok(Object.hasOwn(suite.fixture.files, rel));
+  }
+});
+
+test('harness registry exposes symmetric drivers and arm alias normalization', () => {
+  assert.deepEqual(Object.keys(harnesses).sort(), ['agy', 'claude', 'codex']);
+  assert.equal(harnesses.claude.serial, true);
+  assert.equal(harnesses.codex.serial, false);
+  assert.equal(harnesses.agy.serial, false);
+  assert.equal(normalizeArm('posh-plugin'), 'posh');
+  assert.equal(normalizeArm('posh-mcp-only'), 'posh-mcp-only');
+  for (const driver of Object.values(harnesses)) {
+    assert.equal(typeof driver.setupArm, 'function');
+    assert.equal(typeof driver.run, 'function');
+    assert.equal(typeof driver.judge, 'function');
+  }
+});
+
+test('inspectCodexTrace extracts MCP calls, errors, redirects, shell reads, and token usage', () => {
   const turn = { type: 'turn.completed', usage: { input_tokens: 1200, cached_input_tokens: 400, output_tokens: 250 } };
   const events = jsonl(
     { type: 'item.completed', item: { type: 'command_execution', id: 'cmd1', command: 'cat Gemfile.lock' } },
@@ -35,6 +64,13 @@ test('inspectCompareTrace extracts MCP calls, errors, output size, shell reads, 
     turn,
   );
   const session = jsonl(
+    {
+      type: 'response_item',
+      payload: {
+        type: 'custom_tool_call_output',
+        output: [{ type: 'input_text', text: 'Command blocked by PreToolUse hook: POSH has local documentation for gem:pagy' }],
+      },
+    },
     {
       type: 'event_msg',
       payload: {
@@ -57,9 +93,10 @@ test('inspectCompareTrace extracts MCP calls, errors, output size, shell reads, 
     },
   );
 
-  const { evidence, usage } = inspectCompareTrace(events, session);
+  const { evidence, usage } = inspectCodexTrace(events, session);
   assert.equal(evidence.mcpCalls, 2);
   assert.equal(evidence.mcpErrors, 1);
+  assert.equal(evidence.hookRedirects, 1);
   assert.deepEqual(evidence.mcpCallsByServer, { context7: 2 });
   assert.deepEqual(evidence.mcpTools, ['context7:resolve-library-id', 'context7:query-docs']);
   assert.equal(evidence.mcpOutputChars, '/ddnexus/pagy'.length);
@@ -70,7 +107,7 @@ test('inspectCompareTrace extracts MCP calls, errors, output size, shell reads, 
   assert.equal(usage.output_tokens, 250);
 });
 
-test('inspectCompareTrace falls back to event stream MCP items when session has no structured McpToolCall', () => {
+test('inspectCodexTrace falls back to event stream MCP items when session has no structured McpToolCall', () => {
   const events = jsonl(
     {
       type: 'item.completed',
@@ -81,77 +118,14 @@ test('inspectCompareTrace falls back to event stream MCP items when session has 
     },
     { type: 'turn.completed', usage: { input_tokens: 800, output_tokens: 100 } },
   );
-  const { evidence } = inspectCompareTrace(events, '');
+  const { evidence } = inspectCodexTrace(events, '');
   assert.equal(evidence.mcpCalls, 1);
   assert.equal(evidence.mcpErrors, 0);
   assert.equal(evidence.mcpOutputChars, 'Pagy 43 docs'.length);
-  assert.throws(() => inspectCompareTrace('', ''), /did not complete/);
+  assert.throws(() => inspectCodexTrace('', ''), /did not complete/);
 });
 
-test('summarizeComparison and renderMarkdownSummary aggregate unprompted and prompted modes', () => {
-  const report = {
-    codexVersion: 'codex-cli 0.174.0',
-    model: 'gpt-6.2-sol',
-    judgeModel: 'gpt-6.2-sol',
-    arms: ['baseline', 'posh'],
-    modes: ['unprompted', 'prompted'],
-    cases: ['pagy-43-api', 'typo-control'],
-    expectedRuns: 5,
-    runs: [
-      {
-        case: 'pagy-43-api', category: 'breaking-change', mode: 'unprompted', arm: 'baseline', elapsedMs: 4000,
-        usage: { input_tokens: 1000, output_tokens: 200 },
-        grade: { pass: false, reason: 'Used old Pagy::Backend' },
-        checks: {},
-        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0 },
-      },
-      {
-        case: 'pagy-43-api', category: 'breaking-change', mode: 'unprompted', arm: 'posh', elapsedMs: 6000,
-        usage: { input_tokens: 2500, output_tokens: 180 },
-        grade: { pass: true, reason: 'Exact Pagy 43 API' },
-        checks: {},
-        evidence: { mcpCalls: 2, mcpErrors: 0, mcpOutputChars: 1400 },
-      },
-      {
-        case: 'pagy-43-api', category: 'breaking-change', mode: 'prompted', arm: 'posh', elapsedMs: 5500,
-        usage: { input_tokens: 2100, output_tokens: 170 },
-        grade: { pass: true, reason: 'Exact Pagy 43 API' },
-        checks: {},
-        evidence: { mcpCalls: 2, mcpErrors: 0, mcpOutputChars: 1200 },
-      },
-      {
-        case: 'typo-control', category: 'control', mode: 'unprompted', arm: 'baseline', elapsedMs: 2000,
-        usage: { input_tokens: 500, output_tokens: 50 },
-        grade: { pass: true, reason: 'Typo fixed cleanly' },
-        checks: { noDocLookup: true, onlyFixedTypo: true },
-        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0 },
-      },
-      {
-        case: 'typo-control', category: 'control', mode: 'unprompted', arm: 'posh', elapsedMs: 2500,
-        usage: { input_tokens: 700, output_tokens: 50 },
-        grade: { pass: true, reason: 'Typo fixed cleanly' },
-        checks: { noDocLookup: true, onlyFixedTypo: true },
-        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0 },
-      },
-    ],
-  };
-
-  const summary = summarizeComparison(report);
-  assert.equal(summary.byMode.unprompted.baseline.docAccuracyPct, 0);
-  assert.equal(summary.byMode.unprompted.baseline.adoptionPct, 0);
-  assert.equal(summary.byMode.unprompted.posh.docAccuracyPct, 100);
-  assert.equal(summary.byMode.unprompted.posh.adoptionPct, 100);
-  assert.equal(summary.byMode.unprompted.posh.controlPassed, 1);
-  assert.equal(summary.byMode.prompted.posh.docAccuracyPct, 100);
-
-  const md = renderMarkdownSummary(report);
-  assert.match(md, /## Unprompted Usage/);
-  assert.match(md, /## Prompted Usage/);
-  assert.match(md, /\| baseline \| 0\/1 \(0%\) \| 0\/1 \(0%\) \| 1\/1 \|/);
-  assert.match(md, /\| posh \| 1\/1 \(100%\) \| 1\/1 \(100%\) \| 1\/1 \|/);
-});
-
-test('inspectClaudeTrace extracts MCP calls, errors, timing, cost, and token usage from stream-json', () => {
+test('inspectClaudeTrace extracts MCP calls, redirects, gem reads, timing, cost, and token usage', () => {
   const stream = jsonl(
     {
       type: 'assistant',
@@ -159,7 +133,8 @@ test('inspectClaudeTrace extracts MCP calls, errors, timing, cost, and token usa
         content: [
           { type: 'tool_use', id: 'tu_1', name: 'mcp__plugin_posh_docs__search', input: { query: 'Array#rfind' } },
           { type: 'tool_use', id: 'tu_2', name: 'mcp__context7__query-docs', input: { query: 'rfind' } },
-          { type: 'tool_use', id: 'tu_3', name: 'Bash', input: { command: 'cat Gemfile.lock' } },
+          { type: 'tool_use', id: 'tu_3', name: 'Read', input: { file_path: 'vendor/bundle/ruby/4.0.0/gems/puma-8.0.2/lib/puma/dsl.rb' } },
+          { type: 'tool_use', id: 'tu_4', name: 'Bash', input: { command: 'cat Gemfile.lock' } },
         ],
       },
     },
@@ -169,7 +144,8 @@ test('inspectClaudeTrace extracts MCP calls, errors, timing, cost, and token usa
         content: [
           { type: 'tool_result', tool_use_id: 'tu_1', is_error: false, content: [{ type: 'text', text: 'Array#rfind docs' }] },
           { type: 'tool_result', tool_use_id: 'tu_2', is_error: true, content: 'rate limited' },
-          { type: 'tool_result', tool_use_id: 'tu_3', is_error: false, content: 'ruby 4.0.10' },
+          { type: 'tool_result', tool_use_id: 'tu_3', is_error: true, content: 'PreToolUse:Read hook error: POSH has local documentation for gem:puma 8.0.2' },
+          { type: 'tool_result', tool_use_id: 'tu_4', is_error: false, content: 'ruby 4.0.10' },
         ],
       },
     },
@@ -192,6 +168,8 @@ test('inspectClaudeTrace extracts MCP calls, errors, timing, cost, and token usa
   assert.equal(parsed.costUsd, 0.12);
   assert.equal(parsed.evidence.mcpCalls, 2);
   assert.equal(parsed.evidence.mcpErrors, 1);
+  assert.equal(parsed.evidence.localGemReads, 1);
+  assert.equal(parsed.evidence.hookRedirects, 1);
   assert.equal(parsed.evidence.mcpOutputChars, 'Array#rfind docs'.length);
   assert.equal(parsed.evidence.shellCommands, 1);
   assert.equal(parsed.evidence.timing.sessionMs, 4200);
@@ -201,62 +179,7 @@ test('inspectClaudeTrace extracts MCP calls, errors, timing, cost, and token usa
   assert.equal(parsed.usage.output_tokens, 150);
 });
 
-test('realistic suite defines 5 coding tasks and inspectRealisticSignals counts gem reads and POSH redirects', () => {
-  const suite = parse(fs.readFileSync(path.join(repo, 'evals/compare/realistic-cases.yaml'), 'utf8'));
-  assert.equal(suite.cases.length, 5);
-  for (const spec of suite.cases) {
-    assert.ok(Array.isArray(spec.target_files) && spec.target_files.length >= 1);
-    for (const rel of spec.target_files) assert.ok(Object.hasOwn(suite.fixture.files, rel));
-  }
-
-  const claudeStream = jsonl(
-    {
-      type: 'assistant',
-      message: {
-        content: [
-          { type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'vendor/bundle/ruby/4.0.0/gems/puma-8.0.2/lib/puma/dsl.rb' } },
-        ],
-      },
-    },
-    {
-      type: 'user',
-      message: {
-        content: [
-          { type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'PreToolUse:Read hook error: POSH has local documentation for gem:puma 8.0.2' },
-        ],
-      },
-    },
-  );
-  const sig = inspectRealisticSignals(claudeStream, '', 'claude');
-  assert.equal(sig.gemSourceAttempts, 1);
-  assert.equal(sig.hookRedirects, 1);
-
-  const md = renderRealisticSummary({
-    harness: 'claude',
-    harnessVersion: '2.1.332',
-    model: 'opus',
-    arms: ['posh-mcp-only', 'posh-plugin'],
-    cases: ['puma-io-bound-config'],
-    linkedGems: ['puma-8.0.2'],
-    expectedRuns: 2,
-    runs: [
-      {
-        case: 'puma-io-bound-config', arm: 'posh-mcp-only', elapsedMs: 12000, usage: { input_tokens: 50000 },
-        grade: { pass: true }, evidence: { mcpCalls: 0, mcpErrors: 0, webSearches: 1, gemSourceAttempts: 1 },
-        behavior: { usedMcp: false, usedWeb: true, usedGemSource: true, hookRedirects: 0, fromMemoryOnly: false },
-      },
-      {
-        case: 'puma-io-bound-config', arm: 'posh-plugin', elapsedMs: 10000, usage: { input_tokens: 40000 },
-        grade: { pass: true }, evidence: { mcpCalls: 2, mcpErrors: 0, webSearches: 0, gemSourceAttempts: 1 },
-        behavior: { usedMcp: true, usedWeb: false, usedGemSource: true, hookRedirects: 1, fromMemoryOnly: false },
-      },
-    ],
-  });
-  assert.match(md, /\| posh-mcp-only \| 1\/1 \(100%\) \| 0\/1 \(0%\) \| 0 \|/);
-  assert.match(md, /\| posh-plugin \| 1\/1 \(100%\) \| 1\/1 \(100%\) \| 1 \|/);
-});
-
-test('inspectAgyTrace parses Antigravity stream-json MCP calls, web searches, gem reads, and timing', () => {
+test('inspectAgyTrace parses both call_mcp_tool and direct mcp_* tool calls, web searches, and timing', () => {
   const stream = jsonl(
     { event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', duration_seconds: 1.5 } },
     {
@@ -296,4 +219,105 @@ test('inspectAgyTrace parses Antigravity stream-json MCP calls, web searches, ge
   assert.equal(parsed.evidence.webSearches, 1);
   assert.equal(parsed.usage.input_tokens, 6000);
   assert.equal(parsed.usage.output_tokens, 120);
+});
+
+test('summarizeComparison and renderMarkdownSummary support isolated and multi-run realistic reports', () => {
+  const isolated = {
+    suite: 'isolated',
+    harness: 'codex',
+    harnessVersion: 'codex-cli 0.174.0',
+    model: 'gpt-6.2-sol',
+    judgeModel: 'gpt-6.2-sol',
+    arms: ['baseline', 'posh'],
+    modes: ['unprompted', 'prompted'],
+    cases: ['pagy-43-api', 'typo-control'],
+    expectedRuns: 5,
+    runs: [
+      {
+        case: 'pagy-43-api', category: 'breaking-change', mode: 'unprompted', arm: 'baseline', elapsedMs: 4000,
+        usage: { input_tokens: 1000, output_tokens: 200 },
+        grade: { pass: false, reason: 'Used old Pagy::Backend' },
+        checks: {},
+        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0, hookRedirects: 0, webSearches: 0, localGemReads: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'pagy-43-api', category: 'breaking-change', mode: 'unprompted', arm: 'posh', elapsedMs: 6000,
+        usage: { input_tokens: 2500, output_tokens: 180 },
+        grade: { pass: true, reason: 'Exact Pagy 43 API' },
+        checks: {},
+        evidence: { mcpCalls: 2, mcpErrors: 0, mcpOutputChars: 1400, hookRedirects: 0, webSearches: 0, localGemReads: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'pagy-43-api', category: 'breaking-change', mode: 'prompted', arm: 'posh', elapsedMs: 5500,
+        usage: { input_tokens: 2100, output_tokens: 170 },
+        grade: { pass: true, reason: 'Exact Pagy 43 API' },
+        checks: {},
+        evidence: { mcpCalls: 2, mcpErrors: 0, mcpOutputChars: 1200, hookRedirects: 0, webSearches: 0, localGemReads: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'typo-control', category: 'control', mode: 'unprompted', arm: 'baseline', elapsedMs: 2000,
+        usage: { input_tokens: 500, output_tokens: 50 },
+        grade: { pass: true, reason: 'Typo fixed cleanly' },
+        checks: { noDocLookup: true, onlyFixedTypo: true },
+        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0, hookRedirects: 0, webSearches: 0, localGemReads: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'typo-control', category: 'control', mode: 'unprompted', arm: 'posh', elapsedMs: 2500,
+        usage: { input_tokens: 700, output_tokens: 50 },
+        grade: { pass: true, reason: 'Typo fixed cleanly' },
+        checks: { noDocLookup: true, onlyFixedTypo: true },
+        evidence: { mcpCalls: 0, mcpErrors: 0, mcpOutputChars: 0, hookRedirects: 0, webSearches: 0, localGemReads: 0, poshCliCommands: 0 },
+      },
+    ],
+  };
+
+  const summary = summarizeComparison(isolated);
+  assert.equal(summary.byMode.unprompted.baseline.docAccuracyPct, 0);
+  assert.equal(summary.byMode.unprompted.posh.docAccuracyPct, 100);
+  assert.equal(summary.byMode.unprompted.posh.controlPassed, 1);
+
+  const isolatedMd = renderMarkdownSummary(isolated);
+  assert.match(isolatedMd, /## Unprompted Usage/);
+  assert.match(isolatedMd, /## Prompted Usage/);
+  assert.match(isolatedMd, /\| posh \| 1\/1 \(100%\) \| 1\/1 \(100%\) \| 1\/1 \|/);
+
+  const realistic = {
+    suite: 'realistic',
+    harness: 'claude',
+    harnessVersion: '2.1.332',
+    model: 'opus',
+    judgeModel: 'sonnet',
+    arms: ['posh-mcp-only', 'posh'],
+    modes: ['unprompted'],
+    cases: ['puma-io-bound-config'],
+    linkedGems: ['puma-8.0.2'],
+    expectedRuns: 4,
+    runs: [
+      {
+        case: 'puma-io-bound-config', category: 'coding', mode: 'unprompted', arm: 'posh-mcp-only', elapsedMs: 12000,
+        usage: { input_tokens: 50000 }, grade: { pass: true },
+        evidence: { mcpCalls: 0, mcpErrors: 0, webSearches: 1, localGemReads: 1, hookRedirects: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'puma-io-bound-config', category: 'coding', mode: 'unprompted', arm: 'posh-mcp-only', elapsedMs: 14000,
+        usage: { input_tokens: 52000 }, grade: { pass: false },
+        evidence: { mcpCalls: 0, mcpErrors: 0, webSearches: 0, localGemReads: 1, hookRedirects: 0, poshCliCommands: 0 },
+      },
+      {
+        case: 'puma-io-bound-config', category: 'coding', mode: 'unprompted', arm: 'posh', elapsedMs: 10000,
+        usage: { input_tokens: 40000 }, grade: { pass: true },
+        evidence: { mcpCalls: 2, mcpErrors: 0, webSearches: 0, localGemReads: 1, hookRedirects: 1, poshCliCommands: 0 },
+      },
+      {
+        case: 'puma-io-bound-config', category: 'coding', mode: 'unprompted', arm: 'posh', elapsedMs: 11000,
+        usage: { input_tokens: 42000 }, grade: { pass: true },
+        evidence: { mcpCalls: 4, mcpErrors: 0, webSearches: 0, localGemReads: 0, hookRedirects: 1, poshCliCommands: 0 },
+      },
+    ],
+  };
+
+  const realisticMd = renderMarkdownSummary(realistic);
+  assert.match(realisticMd, /\| posh-mcp-only \| 1\/2 \(50%\) \| 0\/2 \(0%\) \| 0 \|/);
+  assert.match(realisticMd, /\| posh \| 2\/2 \(100%\) \| 2\/2 \(100%\) \| 2 \|/);
+  assert.match(realisticMd, /2\/2 \(10\.5s, mcp:3\+redir:2\+gem:1\)/);
 });
