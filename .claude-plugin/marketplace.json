@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "skatkov",
-  "description": "Version-matched Ruby and gem API documentation for AI coding agents.",
+  "description": "Version-matched Ruby, Rails, and gem API docs and guides.",
   "owner": {
     "name": "KROONI B.V.",
     "url": "https://poshtui.com"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "posh",
-      "description": "Gives coding agents version-matched Ruby and gem API documentation and prompts them to check it before relying on memory.",
+      "description": "Version-matched Ruby, Rails, and gem API docs and guides.",
       "source": "./",
       "category": "development"
     }

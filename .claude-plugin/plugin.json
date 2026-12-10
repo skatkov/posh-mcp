@@ -1,7 +1,7 @@
 {
   "name": "posh",
   "version": "1.3.0",
-  "description": "Gives Claude version-matched Ruby and gem API documentation and prompts it to check it before relying on memory. Requires POSH to be installed and activated.",
+  "description": "Version-matched Ruby, Rails, and gem API docs and guides.",
   "author": {
     "name": "KROONI B.V.",
     "email": "contact@poshtui.com",

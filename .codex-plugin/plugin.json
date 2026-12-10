@@ -1,7 +1,7 @@
 {
   "name": "posh",
   "version": "1.3.0",
-  "description": "Gives Codex version-matched Ruby and gem API documentation and prompts it to check it before relying on memory. Requires POSH to be installed and activated.",
+  "description": "Version-matched Ruby, Rails, and gem API docs and guides.",
   "author": {
     "name": "KROONI B.V.",
     "email": "contact@poshtui.com",
@@ -16,7 +16,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "POSH",
-    "shortDescription": "Version-matched Ruby API docs for AI coding",
+    "shortDescription": "Version-matched Ruby, Rails, and gem API docs and guides.",
     "longDescription": "Give Codex Ruby, Rails, and gem API documentation matched to the project's Ruby version and Gemfile.lock. Read focused sections to save tokens, reduce risk with prompt-injection scanning, and ground code in matching APIs to help avoid version-mismatch correction loops. Documentation lookups run locally after syncing. Scanning does not eliminate risk; retrieved docs remain untrusted data. Prompts Codex to check documentation before relying on memory.",
     "developerName": "KROONI B.V.",
     "category": "Coding",
