@@ -76,14 +76,14 @@ text, and atomic retry markers. The adapters only translate their host contracts
   locate the intended Ruby project explicitly instead of reusing an earlier path.
   It emits a native denial for redirects. Its shell launcher exits successfully
   even if Node fails, because Copilot otherwise denies calls on hook crashes.
-- [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install git:github.com/skatkov/posh-mcp`
-  or `pi install npm:opencode-posh`). It registers the six `posh_*` tools over the
+- [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install npm:pi-posh`
+  or `pi install git:github.com/skatkov/posh-mcp`). It registers the six `posh_*` tools over the
   local `posh` CLI via [`shared/posh-tools.mjs`](shared/posh-tools.mjs), sets the
   `posh` system prompt section on `before_agent_start`, provides `/posh [on|off|feedback]`,
   and blocks matching `read`, `grep`, `find`, `ls`, and `bash` calls once per gem
   per session in `tool_call`.
 - [`pi-durable/posh.mjs`](pi-durable/posh.mjs) exports `poshExtension` (default)
-  and `createPoshExtension({ cwd, sessionId })` (`import posh from 'opencode-posh/pi-durable'`)
+  and `createPoshExtension({ cwd, sessionId })` (`import posh from 'pi-durable-posh'`)
   for `@earendil-works/pi-durable`'s `registry.install(...)`. It provides the same
   local `posh_*` tools, a dynamic `posh` prompt section, and a `ToolTask`
   `beforeTool` redirect hook with no runtime dependency on
@@ -145,7 +145,9 @@ changing dependencies, configuration, fixtures, or shared test helpers.
 
 One command bumps every host manifest, writes the changelog entry, tags, and
 pushes. The tag is what publishes: `.github/workflows/publish.yml` runs the
-tests, publishes [`opencode-posh`](https://www.npmjs.com/package/opencode-posh)
+tests, publishes [`opencode-posh`](https://www.npmjs.com/package/opencode-posh),
+[`pi-posh`](https://www.npmjs.com/package/pi-posh), and
+[`pi-durable-posh`](https://www.npmjs.com/package/pi-durable-posh)
 to npm through trusted publishing (OIDC, no token in the repository), and opens
 the GitHub release from the new changelog entry.
 
@@ -157,9 +159,10 @@ npm version patch   # or minor, major, or an exact 1.4.0
 Codex, Copilot, Cursor, and Gemini manifests and prepends the commits since the last
 release to [CHANGELOG.md](CHANGELOG.md), and `postversion` pushes the commit and
 its tag. There is no separate confirmation step, so run it only when the release
-should go out. npm's first publish of a package cannot use OIDC: publish once
-from a workstation, then configure the trusted publisher on npm with repository
-`skatkov/posh-mcp` and workflow file `publish.yml`.
+should go out. npm's first publish of a package cannot use OIDC: publish each
+package once from a workstation (staging `pi-posh` and `pi-durable-posh` with
+`node scripts/stage-packages.mjs <dir>`), then configure the trusted publisher
+on npm with repository `skatkov/posh-mcp` and workflow file `publish.yml`.
 
 ## Privacy policy
 
