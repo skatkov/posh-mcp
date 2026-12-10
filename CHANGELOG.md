@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-12-10
+
+- Shorten plugin descriptions across manifests (#19)
+- Add Pi and pi-durable extensions (#16)
+- Focus POSH skill lookups on the evidence needed (#17)
+- Link to poshtui.com docs instead of copying setup into the README
+
 ## 1.3.0 — 2026-11-22
 
 - Parse mode commands only for Copilot prompt events
