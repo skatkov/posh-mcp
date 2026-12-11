@@ -11,9 +11,9 @@ const poshHooks = antigravityHooks.posh;
 
 function runAntigravityProcess(event, cwd, input = {}, extraEnv = {}) {
   const { CLAUDE_PLUGIN_DATA, COPILOT_PLUGIN_DATA, ...env } = process.env;
-  const command = event === 'SessionStart'
-    ? poshHooks.SessionStart[0].command
-    : poshHooks.PreToolUse[0].hooks[0].command;
+  const command = event === 'PreToolUse'
+    ? poshHooks.PreToolUse[0].hooks[0].command
+    : poshHooks[event][0].command;
   const pluginRoot = extraEnv.PLUGIN_ROOT ?? repo;
   const result = execFileSync('sh', ['-c', command], {
     cwd: pluginRoot,
@@ -72,10 +72,12 @@ test('Antigravity native plugin ships manifest, MCP config, skill, and root hook
 
   // Root hooks.json uses named hooks at top level (no outer "hooks" wrapper).
   assert.deepEqual(Object.keys(antigravityHooks), ['posh']);
-  assert.deepEqual(Object.keys(poshHooks), ['SessionStart', 'PreToolUse']);
-  // SessionStart is a flat handler array; PreToolUse is grouped with matcher + hooks.
-  assert.equal(poshHooks.SessionStart[0].type, 'command');
-  assert.equal(poshHooks.SessionStart[0].matcher, undefined);
+  assert.deepEqual(Object.keys(poshHooks), ['SessionStart', 'PreInvocation', 'PreToolUse']);
+  // SessionStart and PreInvocation are flat handler arrays; PreToolUse is grouped with matcher + hooks.
+  for (const event of ['SessionStart', 'PreInvocation']) {
+    assert.equal(poshHooks[event][0].type, 'command');
+    assert.equal(poshHooks[event][0].matcher, undefined);
+  }
   assert.equal(poshHooks.PreToolUse[0].hooks[0].type, 'command');
   const matcher = new RegExp(`^(?:${poshHooks.PreToolUse[0].matcher})$`);
   for (const name of [
@@ -115,6 +117,82 @@ test('Antigravity SessionStart warns when posh is missing from PATH', async () =
   const text = out.injectSteps[0].systemMessage.systemMessage;
   assert.ok(text.includes(MARKER));
   assert.match(text, /posh command is not on PATH/);
+});
+
+test('Antigravity PreInvocation switches shared modes on turn start and gates follow-up invocations', async () => {
+  const cwd = project('Gemfile.lock');
+  const invoke = (lastUserInput, extra = {}) =>
+    runAntigravity('PreInvocation', cwd, { invocationNum: 0, lastUserInput, ...extra });
+
+  const off = await invoke('/posh off');
+  assert.deepEqual(Object.keys(off), ['injectSteps']);
+  assert.deepEqual(Object.keys(off.injectSteps[0]), ['systemMessage']);
+  assert.deepEqual(Object.keys(off.injectSteps[0].systemMessage), ['systemMessage']);
+  const offText = off.injectSteps[0].systemMessage.systemMessage;
+  assert.equal(offText, 'POSH is now off. Stop following earlier POSH instructions until the user turns it back on. Confirm in one short line.');
+  assert.equal(fs.readFileSync(modeFile, 'utf8'), 'off\n');
+  assert.equal(await runAntigravity('SessionStart', cwd), null);
+  assert.equal(await runAntigravity('PreToolUse', cwd, {
+    toolCall: { name: 'run_command', args: { CommandLine: 'bundle show kamal' } },
+  }), null);
+
+  // Retired auto mode leaves saved mode off and does not inject the ruleset.
+  const retired = (await invoke('/posh auto')).injectSteps[0].systemMessage.systemMessage;
+  assert.equal(retired, 'POSH auto mode was removed. Tell the user to choose on or off; no mode was changed.');
+  assert.equal(fs.readFileSync(modeFile, 'utf8'), 'off\n');
+
+  // Proto3 JSON may omit default scalar 0 for invocationNum.
+  const fb = await runAntigravity('PreInvocation', cwd, { lastUserInput: '/posh:posh feedback' });
+  const fbText = fb.injectSteps[0].systemMessage.systemMessage;
+  assert.match(fbText, /POSH feedback mode is now on/);
+  assert.match(fbText, /Confirm in one short line\.\n\n# POSH:/);
+  assert.ok(fbText.includes(FEEDBACK));
+  assert.equal(fs.readFileSync(modeFile, 'utf8'), 'feedback\n');
+
+  const on = (await invoke('/posh')).injectSteps[0].systemMessage.systemMessage;
+  assert.match(on, /Stop adding the POSH feedback section/);
+  assert.match(on, /Confirm in one short line\.\n\n# POSH:/);
+  assert.ok(!on.includes(FEEDBACK));
+  assert.equal(fs.readFileSync(modeFile, 'utf8'), 'on\n');
+
+  // Follow-up invocations in the same turn and invalid invocationNum values are ignored.
+  for (const invocationNum of [1, 2, null, '0']) {
+    assert.equal(await runAntigravity('PreInvocation', cwd, { invocationNum, lastUserInput: '/posh off' }), null);
+    assert.equal(fs.readFileSync(modeFile, 'utf8'), 'on\n');
+  }
+});
+
+test('Antigravity PreInvocation accepts all command aliases, trims whitespace, and ignores ordinary prompts', async () => {
+  const cwd = project('Gemfile');
+  for (const alias of ['/posh', '/posh:posh', '$posh', '$posh:posh', '@posh']) {
+    const out = await runAntigravity('PreInvocation', cwd, { invocationNum: 0, lastUserInput: `  ${alias}\t\toff  ` });
+    assert.match(out.injectSteps[0].systemMessage.systemMessage, /POSH is now off/, alias);
+    assert.equal(fs.readFileSync(modeFile, 'utf8'), 'off\n');
+    fs.rmSync(modeFile);
+  }
+  for (const input of [
+    { invocationNum: 0, lastUserInput: 'hello' },
+    { invocationNum: 0, lastUserInput: 'posh off' },
+    { invocationNum: 0, lastUserInput: 'fix the app' },
+    { invocationNum: 0, lastUserInput: 'please /posh off' },
+    { invocationNum: 0, lastUserInput: '/posh how does has_many work' },
+    { invocationNum: 0, lastUserInput: '/posh $(touch pwned)' },
+    { invocationNum: 0, lastUserInput: null },
+    { invocationNum: 0, lastUserInput: 42 },
+  ]) {
+    assert.equal(await runAntigravity('PreInvocation', cwd, input), null, JSON.stringify(input));
+    assert.equal(fs.existsSync(modeFile), false);
+  }
+  assert.equal(fs.existsSync(path.join(cwd, 'pwned')), false);
+});
+
+test('Antigravity PreInvocation reports failed mode saves without injecting the requested mode', async ({ onTestFinished }) => {
+  const cwd = project('Gemfile');
+  fs.mkdirSync(modeFile, { recursive: true });
+  onTestFinished(() => fs.rmdirSync(modeFile));
+  const out = await runAntigravity('PreInvocation', cwd, { invocationNum: 0, lastUserInput: '/posh feedback' });
+  const text = out.injectSteps[0].systemMessage.systemMessage;
+  assert.equal(text, 'Could not save the POSH mode. Tell the user the save failed; do not confirm a mode change.');
 });
 
 test('Antigravity PreToolUse maps all file, search, command, and web tools to strict protojson deny', async () => {
@@ -240,15 +318,22 @@ test('Antigravity honors off mode, exact project matching, missing POSH, and unw
 
 test('Antigravity ignores unsupported event names', async () => {
   const cwd = project('Gemfile.lock');
-  const input = { toolCall: { name: 'run_command', args: { CommandLine: 'bundle show kamal' } } };
+  const input = {
+    invocationNum: 0,
+    lastUserInput: '/posh off',
+    toolCall: { name: 'run_command', args: { CommandLine: 'bundle show kamal' } },
+  };
   assert.equal(await runAntigravity('PostToolUse', cwd, input), null);
+  assert.equal(await runAntigravity('PostInvocation', cwd, input), null);
   assert.equal(await runAntigravity('Stop', cwd, input), null);
+  assert.equal(fs.existsSync(modeFile), false);
 });
 
 test('Antigravity manifest commands and direct adapter return identical protojson responses', async () => {
   const cwd = project('Gemfile.lock');
   for (const [event, input] of [
     ['SessionStart', {}],
+    ['PreInvocation', { invocationNum: 0, lastUserInput: '/posh:posh feedback' }],
     ['PreToolUse', { toolCall: { name: 'run_command', args: { CommandLine: 'bundle show kamal' } } }],
   ]) {
     assert.deepEqual(await runAntigravity(event, cwd, input), runAntigravityProcess(event, cwd, input));
