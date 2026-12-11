@@ -55,20 +55,27 @@ test('path classification handles multi-digit and two-part Ruby versions', () =>
   for (const root of [
     '/var/lib/gems/12.34.56', '/var/lib/gems/12.34', '/usr/share/rubygems-integration/12.34',
     '/app/vendor/bundle/12.34.56', '/app/vendor/bundle/12.34',
+    './.bundle/ruby/4.0.0', '/app/.bundle/jruby/3.1.0', '/app/.bundle/truffleruby/3.3.0',
   ]) {
     assert.equal(lookupForPath(`${root}/gems/kamal-2.12.0/lib/kamal.rb`, cwd), 'gem:kamal', root);
   }
   for (const file of [
     '/usr/share/rubygems-integration/x.34/gems/kamal-2.12.0',
     '/usr/share/rubygems-integration/12.xy/gems/kamal-2.12.0',
+    './.bundle/config',
+    './.bundle',
+    '/app/xbundle/ruby/4.0.0/gems/kamal-2.12.0/lib/kamal.rb',
+    '/app/my.bundle/ruby/4.0.0/gems/kamal-2.12.0/lib/kamal.rb',
+    '/app/.bundle-other/ruby/4.0.0/gems/kamal-2.12.0/lib/kamal.rb',
     '/project/app/models/kamal.rb',
   ]) assert.equal(lookupForPath(file, cwd), null, file);
   assert.equal(typeof lookupForPath('/app/vendor/bundle/not-an-install/gems/kamal-2.12.0', cwd), 'symbol');
-  for (const root of ['/home/x/.gem/ruby/3.4.0', '/home/x/.local/share/gem/jruby/3.1.0', '/var/lib/gems/12.34']) {
+  for (const root of ['./.bundle/ruby/4.0.0', '/home/x/.gem/ruby/3.4.0', '/home/x/.local/share/gem/jruby/3.1.0', '/var/lib/gems/12.34']) {
     assert.equal(lookupForPath(`${root}/gems/kamal-2.12.0`, cwd), 'gem:kamal');
     assert.equal(typeof lookupForPath(root, cwd), 'symbol');
   }
   assert.equal(lookupForPath('/app/vendor/bundle/ruby/3.4.0/gems/outer-1.0/vendor/bundle/ruby/3.4.0/gems/kamal-2.12.0', cwd), 'gem:kamal');
+  assert.equal(lookupForPath('/app/.bundle/ruby/4.0.0/gems/outer-1.0/.bundle/ruby/4.0.0/gems/kamal-2.12.0', cwd), 'gem:kamal');
 });
 
 test('exported gem homes preserve root boundaries and search every configured home', () => {
