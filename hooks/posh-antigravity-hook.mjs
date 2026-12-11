@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { lookupForUrl, poshRedirect } from '../shared/lookup-policy.mjs';
-import { guidance } from '../shared/agent-lifecycle.mjs';
+import { guidance, setMode } from '../shared/agent-lifecycle.mjs';
+
+const inject = (text) => ({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+const commandAliases = ['/posh', '/posh:posh', '$posh', '$posh:posh', '@posh'];
 
 const mappers = Object.assign(Object.create(null), {
   read_file: (args) => ({ tool_name: 'Read', tool_input: { file_path: args.Path } }),
@@ -31,7 +34,17 @@ try {
   let output;
   if (event === 'SessionStart') {
     const text = guidance();
-    if (text) output = { injectSteps: [{ systemMessage: { systemMessage: text } }] };
+    if (text) output = inject(text);
+  } else if (event === 'PreInvocation') {
+    const input = JSON.parse(fs.readFileSync(0));
+    if (input.invocationNum === 0 || input.invocationNum === undefined) {
+      const [command, requested = 'on'] = input.lastUserInput.trim().split(/\s+/);
+      if (commandAliases.includes(command)) {
+        const reply = setMode(requested);
+        const rules = reply.mode ? guidance(reply.mode) : '';
+        output = inject(rules ? `${reply.text}\n\n${rules}` : reply.text);
+      }
+    }
   } else if (event === 'PreToolUse') {
     const input = JSON.parse(fs.readFileSync(0));
     const call = input.toolCall;

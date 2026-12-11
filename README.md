@@ -35,6 +35,8 @@ current-project directive, not another copy of the full ruleset.
 
 Copilot uses its `userPromptTransformed` hook to apply mode changes and supply
 the confirmation instructions without replacing the user's original prompt.
+Antigravity injects the ruleset at `SessionStart` and handles `/posh` mode
+commands on turn start (`invocationNum === 0`) in `PreInvocation`.
 
 ### Redirecting gem source reads
 
@@ -77,10 +79,10 @@ text, and atomic retry markers. The adapters only translate their host contracts
   It emits a native denial for redirects. Its shell launcher exits successfully
   even if Node fails, because Copilot otherwise denies calls on hook crashes.
 - [`hooks/posh-antigravity-hook.mjs`](hooks/posh-antigravity-hook.mjs) maps
-  Antigravity's camelCase protojson `SessionStart` and `PreToolUse` hook
-  payloads, shares lifecycle guidance through
-  [`shared/agent-lifecycle.mjs`](shared/agent-lifecycle.mjs), and emits strict
-  protojson responses (`injectSteps` or `{ "decision": "deny", "reason": ... }`)
+  Antigravity's camelCase protojson `SessionStart`, `PreInvocation`, and
+  `PreToolUse` hook payloads, shares lifecycle guidance and mode switching
+  through [`shared/agent-lifecycle.mjs`](shared/agent-lifecycle.mjs), and emits
+  strict protojson responses (`injectSteps` or `{ "decision": "deny", "reason": ... }`)
   registered via the root [`hooks.json`](hooks.json) and
   [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json).
 - [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install npm:pi-posh`
