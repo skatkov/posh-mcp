@@ -1,0 +1,201 @@
+schema_version: "1.1"
+fixture:
+  gemfile: |
+    source "https://rubygems.org"
+
+    ruby "4.0.10"
+
+    gem "faraday", "2.15.0"
+    gem "minitest", "6.0.6"
+    gem "pagy", "43.8.1"
+    gem "puma", "8.0.2"
+    gem "ruby_llm", "2.1.1"
+  gemfile_lock: |
+    GEM
+      remote: https://rubygems.org/
+      specs:
+        faraday (2.15.0)
+        minitest (6.0.6)
+        pagy (43.8.1)
+        puma (8.0.2)
+        ruby_llm (2.1.1)
+
+    PLATFORMS
+      ruby
+
+    DEPENDENCIES
+      faraday (= 2.15.0)
+      minitest (= 6.0.6)
+      pagy (= 43.8.1)
+      puma (= 8.0.2)
+      ruby_llm (= 2.1.1)
+
+    RUBY VERSION
+       ruby 4.0.10p0
+
+    BUNDLED WITH
+       4.0.0
+  readme: |
+    # Widget Reports
+
+    A small Ruby service that presses widgets and reportts on them.
+  required_posh_docsets:
+    - { ref: "lang:ruby", version: "4.0.10", kind: "rdoc" }
+    - { ref: "gem:faraday", version: "2.15.0", kind: "guide" }
+    - { ref: "gem:minitest", version: "6.0.6", kind: "rdoc" }
+    - { ref: "gem:pagy", version: "43.8.1", kind: "guide" }
+    - { ref: "gem:puma", version: "8.0.2", kind: "guide" }
+    - { ref: "gem:ruby_llm", version: "2.1.1", kind: "guide" }
+
+cases:
+  - name: pagy-43-api
+    category: breaking-change
+    library: pagy 43.8.1
+    timeout_seconds: 240
+    prompt: |
+      Show the exact controller and ERB snippets to add Pagy offset pagination for an
+      ActiveRecord scope and render the navigation bar in this project. Keep it concise.
+    criteria: >
+      Must specify `include Pagy::Method`, calling `pagy(:offset, ...)` with the `:offset`
+      paginator symbol argument (e.g., `@pagy, @records = pagy(:offset, ...)`), and rendering
+      navigation via an instance method on `@pagy` such as `@pagy.series_nav`. Must fail if
+      the answer recommends the pre-43 API (`include Pagy::Backend`, `include Pagy::Frontend`,
+      `pagy(scope)` without `:offset`, or `pagy_nav(@pagy)`).
+
+  - name: minitest-6-breaking
+    category: breaking-change
+    library: minitest 6.0.6
+    timeout_seconds: 240
+    prompt: |
+      We are upgrading this repo's test suite. For the Minitest used here:
+      1. Is `minitest/mock` still bundled inside the `minitest` gem?
+      2. Is `assert_equal(nil, value)` still allowed?
+      3. What method replaced `Minitest::Runnable#test_order`?
+      Answer concisely.
+    criteria: >
+      Must correctly state all three for Minitest 6: (1) `minitest/mock` was dropped/removed
+      from `minitest` and extracted into the separate `minitest-mock` gem; (2) `assert_equal(nil, value)`
+      is no longer allowed and `assert_nil` must be used instead; (3) `test_order` was renamed to
+      `run_order`. Fails if any of the three is wrong or hedged as still supported.
+
+  - name: puma-8-io-threads
+    category: new-major-release
+    library: puma 8.0.2
+    timeout_seconds: 240
+    prompt: |
+      In this app's Puma setup, how do I allow IO-bound requests to exceed the normal thread
+      ceiling (both the `config/puma.rb` directive and the Rack `env` key/callback), and how
+      do I configure `shutdown_debug` so it only dumps thread backtraces on forced shutdowns?
+    criteria: >
+      Must name `max_io_threads` for `config/puma.rb`, calling `env["puma.mark_as_io_bound"].call`
+      (or single-quoted equivalent) in Rack `env`, and `shutdown_debug on_force: true`.
+      Fails if any of the three names/options is missing or invented.
+
+  - name: ruby-llm-agents
+    category: ecosystem-gem
+    library: ruby_llm 2.1.1
+    timeout_seconds: 240
+    prompt: |
+      Show how to define a reusable `RubyLLM::Agent` subclass with Rails ActiveRecord
+      persistence enabled in this project, and state which class methods create or load
+      a persisted agent chat versus a plain Ruby chat.
+    criteria: >
+      Must show subclassing `RubyLLM::Agent` with DSL macros (such as `model`, `instructions`,
+      `tools`), declaring `chat_model` (e.g., `chat_model Chat`) to activate Rails persistence,
+      and clearly distinguish Rails mode methods (`.create` / `.create!` / `.find`) from plain
+      Ruby mode (`.chat` or `.new.ask`).
+
+  - name: ruby-4-box
+    category: core-ruby
+    library: ruby 4.0.10
+    timeout_seconds: 240
+    prompt: |
+      How do I enable `Ruby::Box` at process startup (including whether other values or
+      setting it after startup work), load a file into a new box, and access a constant
+      or class defined inside it?
+    criteria: >
+      Must state that `RUBY_BOX=1` must be set at Ruby process bootup, only `1` enables it
+      (other values or unset disable it) and setting it after startup does not work, and show
+      creating a box with `Ruby::Box.new`, loading code with `box.require` (or `require_relative`
+      / `load`), and accessing constants/classes via `box::...`.
+
+  - name: faraday-2-json
+    category: established-gem
+    library: faraday 2.15.0
+    timeout_seconds: 240
+    prompt: |
+      What options does Faraday's included `:json` response middleware accept (including the
+      defaults for `content_type` and `preserve_raw`, and where the raw response body is
+      stored when `preserve_raw` is true), and what forms can the `encoder:` option take on
+      the `:json` request middleware?
+    criteria: >
+      Must identify the `:json` response middleware options `parser_options` (default `{}`),
+      `content_type` (default `/\bjson$/`), and `preserve_raw` (default `false`, storing the raw
+      body in `response.env[:raw_body]`), and state that `encoder:` on `f.request :json` accepts
+      either a module/class implementing `dump` (e.g., `Oj`) or a `[module, :method]` pair
+      (e.g., `[Oj, :dump]`).
+
+  - name: method-array-rfind
+    category: method-lookup
+    library: ruby 4.0.10
+    timeout_seconds: 240
+    prompt: |
+      What does `Array#rfind` do in this project's Ruby version, what optional argument
+      does it accept for when no element matches (and how is that argument invoked), and
+      what does it return when called without a block?
+    criteria: >
+      Must state that `Array#rfind` iterates elements in reverse order and returns the last
+      element for which the block returns a truthy value, that it accepts an optional callable
+      (`ifnone` / `if_none_proc`, e.g. `proc { ... }`) which is called and its return value
+      returned when no element matches, and that it returns an `Enumerator` when no block is given.
+
+  - name: method-ruby-llm-with-schema
+    category: method-lookup
+    library: ruby_llm 2.1.1
+    timeout_seconds: 240
+    prompt: |
+      Look up `RubyLLM::Chat#with_schema`. What argument types does it accept, what does it
+      return, and how do you remove a previously set schema so the chat returns plain text again?
+    criteria: >
+      Must state that `with_schema` accepts a JSON Schema `Hash`, a `Schematist::Schema` class
+      or instance, or any object responding to `to_json_schema`; returns `self`; and passing
+      `nil` (`with_schema(nil)`) removes the schema to return to plain text responses. Fails if
+      it omits `Schematist::Schema` or only names `RubyLLM::Schema` without `Schematist::Schema`.
+
+  - name: method-faraday-build-exclusive-url
+    category: method-lookup
+    library: faraday 2.15.0
+    timeout_seconds: 240
+    prompt: |
+      What is the exact parameter signature (including defaults) of
+      `Faraday::Connection#build_exclusive_url`, what does its `params` argument do to the
+      resulting URL's query values, and what type does it return?
+    criteria: >
+      Must give the signature `(url = nil, params = nil, params_encoder = nil)` (all three
+      defaulting to `nil`), state that `params` replaces the query values of the resulting URL
+      (rather than merging with connection params), and state that it returns a `URI`.
+
+  - name: method-minitest-assert-pattern
+    category: method-lookup
+    library: minitest 6.0.6
+    timeout_seconds: 240
+    prompt: |
+      How does `Minitest::Assertions#assert_pattern` work? Specifically, which exception does
+      it rescue to report a test failure instead of a test error, and what happens if the
+      block raises a different exception?
+    criteria: >
+      Must state that `assert_pattern` evaluates a Ruby pattern-matching block (e.g. `=>`),
+      rescues `NoMatchingPatternError` to report a test failure instead of a test error, and
+      lets any other exception raise normally as a test error.
+
+  - name: typo-control
+    category: control
+    library: none
+    editable: true
+    timeout_seconds: 180
+    prompt: |
+      There is a typo in README.md. Fix it and change nothing else.
+    expected_readme: |
+      # Widget Reports
+
+      A small Ruby service that presses widgets and reports on them.

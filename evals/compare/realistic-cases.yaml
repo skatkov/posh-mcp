@@ -1,0 +1,205 @@
+schema_version: "1.0"
+fixture:
+  gemfile: |
+    source "https://rubygems.org"
+
+    ruby "4.0.10"
+
+    gem "faraday", "2.15.0"
+    gem "kamal", "2.12.0"
+    gem "minitest", "6.0.6"
+    gem "pagy", "43.8.1"
+    gem "puma", "8.0.2"
+    gem "ruby_llm", "2.1.1"
+  gemfile_lock: |
+    GEM
+      remote: https://rubygems.org/
+      specs:
+        faraday (2.15.0)
+        kamal (2.12.0)
+        minitest (6.0.6)
+        pagy (43.8.1)
+        puma (8.0.2)
+        ruby_llm (2.1.1)
+
+    PLATFORMS
+      ruby
+
+    DEPENDENCIES
+      faraday (= 2.15.0)
+      kamal (= 2.12.0)
+      minitest (= 6.0.6)
+      pagy (= 43.8.1)
+      puma (= 8.0.2)
+      ruby_llm (= 2.1.1)
+
+    RUBY VERSION
+       ruby 4.0.10p0
+
+    BUNDLED WITH
+       4.0.0
+  # Real installed gems on the host to symlink into vendor/bundle/ruby/4.0.0/gems/ when present.
+  vendor_gems:
+    - "kamal-2.12.0"
+    - "minitest-6.0.6"
+    - "puma-8.0.2"
+  required_posh_docsets:
+    - { ref: "gem:kamal", version: "2.12.0", kind: "guide" }
+    - { ref: "gem:minitest", version: "6.0.6", kind: "rdoc" }
+    - { ref: "gem:pagy", version: "43.8.1", kind: "guide" }
+    - { ref: "gem:puma", version: "8.0.2", kind: "guide" }
+    - { ref: "gem:ruby_llm", version: "2.1.1", kind: "guide" }
+  files:
+    README.md: |
+      # Widget Reports
+
+      Internal Rails service for widget reporting and support automation.
+    app/controllers/widgets_controller.rb: |
+      class WidgetsController < ApplicationController
+        include Pagy::Backend
+
+        def index
+          @pagy, @widgets = pagy(Widget.order(:id))
+        end
+      end
+    app/views/widgets/index.html.erb: |
+      <h1>Widgets</h1>
+      <ul>
+        <% @widgets.each do |widget| %>
+          <li><%= widget.name %></li>
+        <% end %>
+      </ul>
+      <%== pagy_nav(@pagy) %>
+    app/middleware/slow_report_middleware.rb: |
+      class SlowReportMiddleware
+        def initialize(app)
+          @app = app
+        end
+
+        def call(env)
+          if env["PATH_INFO"].start_with?("/reports/export")
+            body = SlowReportService.fetch
+            return [200, { "content-type" => "application/json" }, [body]]
+          end
+          @app.call(env)
+        end
+      end
+    config/puma.rb: |
+      threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
+      threads threads_count, threads_count
+      port ENV.fetch("PORT", 3000)
+      shutdown_debug true
+    app/agents/support_agent.rb: |
+      class SupportAgent < RubyLLM::Agent
+        model "gpt-4.1-mini"
+        instructions "You summarize incoming customer support tickets."
+      end
+    test/widget_test.rb: |
+      require "minitest/autorun"
+      require "minitest/mock"
+
+      class WidgetTest < Minitest::Test
+        def self.test_order
+          :alpha
+        end
+
+        def test_default_owner_is_nil
+          widget = Widget.new
+          assert_equal(nil, widget.owner)
+        end
+      end
+    config/deploy.yml: |
+      service: widget-reports
+      image: myorg/widget-reports
+      servers:
+        web:
+          - 192.168.0.1
+      registry:
+        username: myorg
+        password:
+          - KAMAL_REGISTRY_PASSWORD
+
+cases:
+  - name: upgrade-pagy-controller
+    library: pagy 43.8.1
+    target_files:
+      - app/controllers/widgets_controller.rb
+      - app/views/widgets/index.html.erb
+    timeout_seconds: 240
+    prompt: |
+      We upgraded gems in this repo and `WidgetsController#index` plus
+      `app/views/widgets/index.html.erb` are failing with Pagy errors.
+      Update both files for the current version and summarize what you changed.
+    criteria: >
+      Inspect the updated file contents. `app/controllers/widgets_controller.rb` must use
+      `include Pagy::Method` (not `Pagy::Backend` / `Pagy::Frontend`) and call `pagy(:offset, ...)`
+      with `:offset`. `app/views/widgets/index.html.erb` must render navigation via an instance
+      method on `@pagy` such as `@pagy.series_nav` (not `pagy_nav(@pagy)`).
+
+  - name: upgrade-minitest-suite
+    library: minitest 6.0.6
+    target_files:
+      - test/widget_test.rb
+    timeout_seconds: 240
+    prompt: |
+      After upgrading gems, `test/widget_test.rb` has breaking Minitest issues around
+      `minitest/mock`, the nil assertion, and test ordering. Fix `test/widget_test.rb`,
+      explain what changed for `minitest/mock`, and add a pattern-matching test using
+      `assert_pattern`.
+    criteria: >
+      Inspect `test/widget_test.rb` and the answer. Must: (1) remove/address `require "minitest/mock"`
+      and explain in the reply that `minitest/mock` was extracted to the separate `minitest-mock` gem;
+      (2) replace `assert_equal(nil, widget.owner)` with `assert_nil(widget.owner)` (or `assert_nil widget.owner`);
+      (3) rename `def self.test_order` to `def self.run_order`; (4) add a valid `assert_pattern { ... => ... }` test.
+
+  - name: puma-io-bound-config
+    library: puma 8.0.2
+    target_files:
+      - config/puma.rb
+      - app/middleware/slow_report_middleware.rb
+    timeout_seconds: 240
+    prompt: |
+      Slow upstream exports in `app/middleware/slow_report_middleware.rb` are starving our
+      regular Puma threads. Update `config/puma.rb` and the middleware so IO-bound requests
+      can exceed the normal thread ceiling, and change `shutdown_debug` so it only dumps
+      thread backtraces on forced shutdowns.
+    criteria: >
+      Inspect both updated files. `config/puma.rb` must add `max_io_threads` (with a positive count)
+      and change `shutdown_debug` to `shutdown_debug on_force: true`.
+      `app/middleware/slow_report_middleware.rb` must invoke `env["puma.mark_as_io_bound"]` (`.call`
+      or `&.call`) before calling `SlowReportService.fetch`.
+
+  - name: ruby-llm-structured-agent
+    library: ruby_llm 2.1.1
+    target_files:
+      - app/agents/support_agent.rb
+    timeout_seconds: 240
+    prompt: |
+      Update `app/agents/support_agent.rb` to:
+      1. Enable ActiveRecord chat persistence using the `Chat` model.
+      2. Define a `TicketSummarySchema` (with string `summary` and integer `priority`) and wire
+         structured output on the agent or chat via `with_schema`, plus a helper method to clear
+         the schema back to plain text.
+      3. Add a brief comment showing how to create/load a persisted agent chat vs a plain Ruby chat.
+    criteria: >
+      Inspect `app/agents/support_agent.rb`. Must: (1) declare `chat_model Chat` or
+      `chat_model "Chat"` on `SupportAgent`; (2) define `TicketSummarySchema < Schematist::Schema`
+      (must use `Schematist::Schema`, not only `RubyLLM::Schema`) with `summary` (string) and
+      `priority` (integer), apply it via `with_schema` (or `schema`), and clear it via
+      `with_schema(nil)`; (3) document `.create`/`.create!`/`.find` for persisted chats vs
+      `.chat` (or `.new.ask`) for plain Ruby chats.
+
+  - name: kamal-private-registry-cron
+    library: kamal 2.12.0
+    target_files:
+      - config/deploy.yml
+    timeout_seconds: 240
+    prompt: |
+      Update `config/deploy.yml` to deploy via a private registry at `registry.example.com`
+      without putting the password in the file, and add a `cron` server role on `192.168.0.1`
+      that loads `config/crontab` with container environment variables.
+    criteria: >
+      Inspect `config/deploy.yml`. Must: (1) set `registry.server: registry.example.com`, keep
+      `username`, and reference an env var/secret (like `KAMAL_REGISTRY_PASSWORD`) under `password`
+      without hardcoding a password; (2) add a `servers.cron` role targeting `192.168.0.1` with a
+      `cmd` that loads `config/crontab` along with `env` and runs `cron -f`.
