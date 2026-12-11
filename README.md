@@ -39,7 +39,7 @@ the confirmation instructions without replacing the user's original prompt.
 ### Redirecting gem source reads
 
 Instructions are advisory, and an agent deep in a task tends to read the
-installed gem source anyway. In Claude Code, Codex, OpenCode 2, Copilot CLI,
+installed gem source anyway. In Claude Code, Codex, Antigravity, OpenCode 2, Copilot CLI,
 Pi, and `pi-durable` the plugin declines that one
 call and says what to run instead: reading a gem's source, or fetching its
 documentation over HTTP, is declined once per gem per session when POSH has a
@@ -76,6 +76,13 @@ text, and atomic retry markers. The adapters only translate their host contracts
   locate the intended Ruby project explicitly instead of reusing an earlier path.
   It emits a native denial for redirects. Its shell launcher exits successfully
   even if Node fails, because Copilot otherwise denies calls on hook crashes.
+- [`hooks/posh-antigravity-hook.mjs`](hooks/posh-antigravity-hook.mjs) maps
+  Antigravity's camelCase protojson `SessionStart` and `PreToolUse` hook
+  payloads, shares lifecycle guidance through
+  [`shared/agent-lifecycle.mjs`](shared/agent-lifecycle.mjs), and emits strict
+  protojson responses (`injectSteps` or `{ "decision": "deny", "reason": ... }`)
+  registered via the root [`hooks.json`](hooks.json) and
+  [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json).
 - [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install npm:pi-posh`
   or `pi install git:github.com/skatkov/posh-mcp`). It registers the six `posh_*` tools over the
   local `posh` CLI via [`shared/posh-tools.mjs`](shared/posh-tools.mjs), sets the
@@ -109,17 +116,17 @@ RubyGems path overrides are not detected.
 Web lookups use the actual URL host and path, not embedded links in a query or fragment.
 
 Claude Code alone supports `POSH_HOOK_DECISION=ask` to request approval instead
-of declining the lookup. Codex does not support that response; Codex, Copilot,
+of declining the lookup. Codex does not support that response; Codex, Antigravity, Copilot,
 OpenCode, Pi, and `pi-durable`
 always use a one-time denial followed by an allowed retry. In Codex, review the
 new hooks in `/hooks` after updating. Hosted tools such as Codex's web search
 do not pass through local tool hooks and are not intercepted.
 
 OpenCode requires the 2.3+ plugin SDK; it supplies the runtime SDK, while the
-repository pins a development copy for adapter tests. Claude, Codex, Copilot,
+repository pins a development copy for adapter tests. Claude, Codex, Antigravity, Copilot,
 Pi, and `pi-durable` integrations do not need the OpenCode SDK. Claude/Codex lifecycle guidance and mode
 commands still work without Node; only their lookup interception is skipped
-when it is unavailable. Copilot skips all hooks without Node.
+when it is unavailable. Antigravity and Copilot skip all hooks without Node.
 
 Session markers are scoped by project and gem, and live in the plugin's data
 directory (or `$XDG_CACHE_HOME/posh/nudged`, defaulting to
@@ -155,7 +162,7 @@ the GitHub release from the new changelog entry.
 npm version patch   # or minor, major, or an exact 1.4.0
 ```
 
-`preversion` runs the tests, `version` mirrors the new number into the Claude,
+`preversion` runs the tests, `version` mirrors the new number into the Antigravity, Claude,
 Codex, Copilot, Cursor, and Gemini manifests and prepends the commits since the last
 release to [CHANGELOG.md](CHANGELOG.md), and `postversion` pushes the commit and
 its tag. There is no separate confirmation step, so run it only when the release

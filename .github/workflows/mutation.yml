@@ -37,6 +37,9 @@ jobs:
           - target: copilot
             files: hooks/posh-copilot-hook.mjs
             dependencies: shared/lookup-policy.mjs
+          - target: antigravity
+            files: hooks/posh-antigravity-hook.mjs
+            dependencies: shared/lookup-policy.mjs
           - target: pi
             files: shared/posh-tools.mjs,pi/posh.mjs,pi-durable/posh.mjs
             dependencies: shared/lookup-policy.mjs
@@ -56,7 +59,7 @@ jobs:
       - name: Restore incremental results
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         env:
-          CACHE_PREFIX: mutation-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ matrix.target }}-${{ hashFiles('package.json', 'package-lock.json', 'stryker.config.json', 'vitest.config.mjs', '.github/workflows/mutation.yml', 'hooks/**', 'skills/**', 'shared/agent-lifecycle.mjs', 'evals/**/*.json', 'evals/**/*.sh', 'evals/**/*.yaml', 'test/fixtures/**', 'test/support/**', '**/plugin.json', 'gemini-extension.json', matrix.dependencies) }}
+          CACHE_PREFIX: mutation-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ matrix.target }}-${{ hashFiles('package.json', 'package-lock.json', 'stryker.config.json', 'vitest.config.mjs', '.github/workflows/mutation.yml', 'hooks/**', 'hooks.json', 'skills/**', 'shared/agent-lifecycle.mjs', 'evals/**/*.json', 'evals/**/*.sh', 'evals/**/*.yaml', 'test/fixtures/**', 'test/support/**', '**/plugin.json', 'gemini-extension.json', matrix.dependencies) }}
         with:
           path: reports/mutation/stryker-incremental.json
           key: ${{ env.CACHE_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
