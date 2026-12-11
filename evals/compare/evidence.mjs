@@ -257,12 +257,14 @@ export function inspectAgyTrace(streamText) {
   for (const event of events) {
     if (event.event !== 'step_update') continue;
     const step = event.step_update;
-    if (!step || step.state !== 'DONE') continue;
+    if (!step || (step.state !== 'DONE' && step.state !== 'ERROR')) continue;
     const durMs = typeof step.duration_seconds === 'number' ? Math.round(step.duration_seconds * 1000) : 0;
 
     if (step.step_type === 'agent_response') {
-      llmMs += durMs;
-      llmRounds++;
+      if (step.state === 'DONE') {
+        llmMs += durMs;
+        llmRounds++;
+      }
       continue;
     }
     if (step.step_type !== 'tool') continue;
@@ -271,14 +273,19 @@ export function inspectAgyTrace(streamText) {
     const name = step.tool_name || step.tool_info?.name || '';
     const params = step.tool_info?.parameters ?? {};
     const output = step.tool_info?.output ?? '';
-    if (String(output).includes(poshRedirectMarker)) acc.hookRedirects++;
+    const errMsg = typeof step.tool_info?.error === 'string'
+      ? step.tool_info.error
+      : (step.tool_info?.error?.message ?? step.error ?? '');
+    if (String(output).includes(poshRedirectMarker) || String(errMsg).includes(poshRedirectMarker)) {
+      acc.hookRedirects++;
+    }
 
     if (name === 'call_mcp_tool' || name.startsWith('mcp_')) {
       const parts = name.slice('mcp_'.length).split('_');
       const server = name === 'call_mcp_tool' ? String(params.ServerName || 'unknown') : (parts.slice(0, -1).join('_') || 'unknown');
       const tool = name === 'call_mcp_tool' ? String(params.ToolName || 'unknown') : (parts.at(-1) || 'unknown');
       recordMcpCall(acc, server, tool, {
-        isError: Boolean(step.error) || /^Error:/i.test(String(output)),
+        isError: step.state === 'ERROR' || Boolean(step.error) || Boolean(step.tool_info?.error) || /^Error:/i.test(String(output)),
         output,
       });
     } else if (name === 'run_command') {

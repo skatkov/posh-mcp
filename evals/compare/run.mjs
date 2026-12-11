@@ -131,54 +131,58 @@ async function runCase(driver, suiteCfg, spec, number, mode, arm, ctx) {
   const job = path.join(temp, 'jobs', label);
   const cwd = path.join(job, 'project');
   const jobHome = path.join(job, 'home');
-  fs.cpSync(seedProject, cwd, { recursive: true, verbatimSymlinks: true });
-  fs.mkdirSync(jobHome, { recursive: true });
+  try {
+    fs.cpSync(seedProject, cwd, { recursive: true, verbatimSymlinks: true });
+    fs.mkdirSync(jobHome, { recursive: true });
 
-  const result = await driver.run({
-    cwd,
-    jobHome,
-    setup,
-    prompt: buildPrompt(spec, mode, arm),
-    model,
-    timeout: spec.timeout_seconds ?? 240,
-    log,
-    allowWeb: suiteCfg.allowWeb,
-    allowBash: suiteCfg.allowBash,
-    editable: Boolean(spec.editable ?? suiteCfg.editableByDefault),
-    isolateGems: suiteCfg.isolateGems,
-    operatorAuth,
-  });
-
-  let grade;
-  let checks = {};
-  if (spec.category === 'control') {
-    ({ grade, checks } = gradeControl(spec, cwd, seedProject, result.evidence));
-  } else {
-    grade = await driver.judge({
-      jobDir: job,
-      model: judgeModel,
+    const result = await driver.run({
+      cwd,
+      jobHome,
+      setup,
+      prompt: buildPrompt(spec, mode, arm),
+      model,
+      timeout: spec.timeout_seconds ?? 240,
       log,
-      judgePrompt: buildJudgePrompt(spec, cwd, result.answer),
-      judgeSchemaFile,
+      allowWeb: suiteCfg.allowWeb,
+      allowBash: suiteCfg.allowBash,
+      editable: Boolean(spec.editable ?? suiteCfg.editableByDefault),
+      isolateGems: suiteCfg.isolateGems,
       operatorAuth,
     });
-  }
 
-  return {
-    case: spec.name,
-    category: spec.category ?? 'coding',
-    library: spec.library,
-    mode,
-    number,
-    arm,
-    elapsedMs: result.elapsedMs,
-    costUsd: result.costUsd,
-    canonicalModel: result.canonicalModel,
-    usage: result.usage,
-    grade,
-    checks,
-    evidence: result.evidence,
-  };
+    let grade;
+    let checks = {};
+    if (spec.category === 'control') {
+      ({ grade, checks } = gradeControl(spec, cwd, seedProject, result.evidence));
+    } else {
+      grade = await driver.judge({
+        jobDir: job,
+        model: judgeModel,
+        log,
+        judgePrompt: buildJudgePrompt(spec, cwd, result.answer),
+        judgeSchemaFile,
+        operatorAuth,
+      });
+    }
+
+    return {
+      case: spec.name,
+      category: spec.category ?? 'coding',
+      library: spec.library,
+      mode,
+      number,
+      arm,
+      elapsedMs: result.elapsedMs,
+      costUsd: result.costUsd,
+      canonicalModel: result.canonicalModel,
+      usage: result.usage,
+      grade,
+      checks,
+      evidence: result.evidence,
+    };
+  } finally {
+    fs.rmSync(job, { recursive: true, force: true });
+  }
 }
 
 async function main() {

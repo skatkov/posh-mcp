@@ -132,6 +132,17 @@ function symlinkGitHitsConfig(home) {
   if (!fs.existsSync(target)) fs.symlinkSync(realGitHits, target);
 }
 
+function symlinkAgyCli(home) {
+  const realAgyCli = path.join(realHome, '.gemini', 'antigravity-cli');
+  if (!fs.existsSync(realAgyCli)) {
+    throw new Error(`Missing ${realAgyCli}; sign in to Antigravity CLI first.`);
+  }
+  const parent = path.join(home, '.gemini');
+  fs.mkdirSync(parent, { recursive: true });
+  const target = path.join(parent, 'antigravity-cli');
+  if (!fs.existsSync(target)) fs.symlinkSync(realAgyCli, target);
+}
+
 export function preflightPosh(seedProject, requiredDocsets, temp) {
   const home = path.join(temp, 'posh-preflight-home');
   symlinkPoshStores(home);
@@ -438,7 +449,7 @@ const agyDriver = {
   serial: false,
   defaultModel: 'claude-opus-5-5-medium',
   defaultJudgeModel: () => 'gemini-4-carbon-medium',
-  version: () => 'antigravity-cli',
+  version: () => executeSync('agy', ['--version']).stdout,
   resolveAuth: () => '',
   setupArm(arm, armHome, { repo, allowUnauthContext7 }) {
     const pluginsRoot = path.join(armHome, 'workspace-plugins');
@@ -447,17 +458,15 @@ const agyDriver = {
     const poshMcp = { mcpServers: { docs: { command: 'posh', args: ['mcp'] } } };
     if (arm === 'posh-mcp-only') {
       writeAgyPlugin(pluginsRoot, 'posh-mcp', { mcpConfig: poshMcp });
-      return { armHome, pluginsRoot };
+      return { armHome, pluginsRoot, linkPoshStores: true };
     }
     if (arm === 'posh') {
-      const skillRaw = fs.readFileSync(path.join(repo, 'skills/posh/SKILL.md'), 'utf8');
-      writeAgyPlugin(pluginsRoot, 'posh', {
-        mcpConfig: poshMcp,
-        rulesText: `${skillRaw.replace(/^---\n[\s\S]*?\n---\n*/, '').trim()}\n`,
-        skillsSrc: path.join(repo, 'skills/posh'),
-        skillsSubdir: 'posh',
-      });
-      return { armHome, pluginsRoot };
+      const pluginDir = path.join(pluginsRoot, 'posh');
+      fs.mkdirSync(pluginDir, { recursive: true });
+      for (const entry of ['.antigravity-plugin', 'hooks.json', 'mcp_config.json', 'hooks', 'shared', 'skills', 'icon.png']) {
+        fs.cpSync(path.join(repo, entry), path.join(pluginDir, entry), { recursive: true });
+      }
+      return { armHome, pluginsRoot, linkPoshStores: true };
     }
     if (arm === 'context7') {
       const hasKey = requireContext7Auth(allowUnauthContext7);
@@ -492,7 +501,7 @@ const agyDriver = {
         rulesFile: path.join(stageCodex, 'AGENTS.md'),
         skillsSrc: path.join(stageHome, '.agents/skills'),
       });
-      return { armHome, pluginsRoot, authMode };
+      return { armHome, pluginsRoot, authMode, linkGitHitsConfig: true };
     }
     throw new Error(`Unsupported Antigravity arm: ${arm}`);
   },
@@ -501,12 +510,10 @@ const agyDriver = {
     if (setup.pluginsRoot && fs.existsSync(setup.pluginsRoot)) {
       fs.cpSync(setup.pluginsRoot, path.join(cwd, '.agents/plugins'), { recursive: true });
     }
-    let env = process.env;
-    if (isolateGems) {
-      const emptyGems = path.join(jobHome, '.empty-gems');
-      fs.mkdirSync(emptyGems, { recursive: true });
-      env = { ...process.env, GEM_HOME: emptyGems, GEM_PATH: emptyGems };
-    }
+    symlinkAgyCli(jobHome);
+    if (setup.linkPoshStores) symlinkPoshStores(jobHome);
+    if (setup.linkGitHitsConfig) symlinkGitHitsConfig(jobHome);
+    const env = buildJobEnv(jobHome, { isolateGems });
     const start = performance.now();
     await executeAsync('agy', [
       '--print', prompt, '--model', model, '--output-format', 'stream-json',
@@ -522,10 +529,11 @@ const agyDriver = {
     const judgeDir = path.join(jobDir, 'judge');
     fs.mkdirSync(judgeDir, { recursive: true });
     executeSync('git', ['init', '-q'], { cwd: judgeDir });
+    symlinkAgyCli(judgeDir);
     const { stdout } = await executeAsync('agy', [
       '--print', judgePrompt, '--model', model, '--output-format', 'json',
       '--json-schema', judgeSchemaFile, '--dangerously-skip-permissions', '--disable-slash-commands',
-    ], { cwd: judgeDir, env: process.env, timeout: 120 });
+    ], { cwd: judgeDir, env: buildJobEnv(judgeDir), timeout: 120 });
     fs.writeFileSync(`${log}.judge.json`, `${stdout}\n`);
     return parseJsonGrade(JSON.parse(stdout).response);
   },

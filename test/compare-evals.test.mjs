@@ -179,14 +179,31 @@ test('inspectClaudeTrace extracts MCP calls, redirects, gem reads, timing, cost,
   assert.equal(parsed.usage.output_tokens, 150);
 });
 
-test('inspectAgyTrace parses both call_mcp_tool and direct mcp_* tool calls, web searches, and timing', () => {
+test('inspectAgyTrace parses both call_mcp_tool and direct mcp_* tool calls, hook redirects, web searches, and timing', () => {
   const stream = jsonl(
     { event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', duration_seconds: 1.5 } },
     {
       event: 'step_update',
       step_update: {
+        step_type: 'tool', state: 'ERROR', tool_name: 'read_file', duration_seconds: 0.1,
+        tool_info: {
+          parameters: { Path: '/tmp/proj/vendor/bundle/ruby/4.0.0/gems/puma-8.0.2/lib/puma.rb' },
+          error: { type: 'TOOL_ERROR', message: 'tool call denied by pre-tool hook: POSH has local documentation for gem:puma 8.0.2' },
+        },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
         step_type: 'tool', state: 'DONE', tool_name: 'call_mcp_tool', duration_seconds: 0.4,
-        tool_info: { parameters: { ServerName: 'posh_docs', ToolName: 'search' }, output: 'Pagy::Method' },
+        tool_info: { parameters: { ServerName: 'posh_posh', ToolName: 'search' }, output: 'Pagy::Method' },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        step_type: 'tool', state: 'ERROR', tool_name: 'call_mcp_tool', duration_seconds: 0.2,
+        tool_info: { parameters: { ServerName: 'posh_posh', ToolName: 'read' }, error: { message: 'not found' } },
       },
     },
     {
@@ -213,8 +230,10 @@ test('inspectAgyTrace parses both call_mcp_tool and direct mcp_* tool calls, web
   );
   const parsed = inspectAgyTrace(stream);
   assert.equal(parsed.answer, 'Updated Pagy controller.');
-  assert.equal(parsed.evidence.mcpCalls, 2);
-  assert.equal(parsed.evidence.mcpErrors, 0);
+  assert.equal(parsed.evidence.mcpCalls, 3);
+  assert.equal(parsed.evidence.mcpErrors, 1);
+  assert.equal(parsed.evidence.hookRedirects, 1);
+  assert.equal(parsed.evidence.localGemReads, 1);
   assert.equal(parsed.evidence.mcpOutputChars, 'Pagy::Method'.length + 'series_nav'.length);
   assert.equal(parsed.evidence.webSearches, 1);
   assert.equal(parsed.usage.input_tokens, 6000);
