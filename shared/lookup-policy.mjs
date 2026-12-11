@@ -32,7 +32,7 @@ function lookupForPath(value, cwd) {
   if (process.env.GEM_PATH) homes.push(...process.env.GEM_PATH.split(path.delimiter));
   const roots = homes.filter(Boolean).map((home) => expandPath(home, cwd))
     .filter((home) => file === home || file === `${home}/gems` || file.startsWith(`${home}/gems/`));
-  const layouts = /\/(?:vendor\/bundle|ruby\/gems|gems\/\d+\.\d+(?:\.\d+)?|(?:\.gem|gem)\/(?:ruby|jruby|truffleruby)\/[^/]+|rubygems-integration\/(?:all|\d+\.\d+))(?=\/|$)/g;
+  const layouts = /\/(?:vendor\/bundle|ruby\/gems|gems\/\d+\.\d+(?:\.\d+)?|(?:\.bundle|\.gem|gem)\/(?:ruby|jruby|truffleruby)\/[^/]+|rubygems-integration\/(?:all|\d+\.\d+))(?=\/|$)/g;
   for (const match of file.matchAll(layouts)) roots.push(file.slice(0, match.index + match[0].length));
   const root = roots.sort((a, b) => b.length - a.length)[0];
   if (!root) return null;

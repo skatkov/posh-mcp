@@ -469,8 +469,11 @@ for (const [name, tool, tool_input] of [
   ['rubydoc.info', 'WebFetch', { url: 'https://rubydoc.info/gems/kamal/Kamal' }],
   ['a bare gem page', 'WebFetch', { url: 'https://rubygems.org/gems/kamal' }],
   ['vendor/bundle source', 'Read', { file_path: '/app/vendor/bundle/ruby/3.4.0/gems/kamal-2.12.0/lib/kamal.rb' }],
+  ['.bundle source', 'Read', { file_path: './.bundle/ruby/4.0.0/gems/kamal-2.12.0/lib/kamal.rb' }],
   ['relative vendored source', 'Grep', { path: 'vendor/bundle/ruby/3.4.0/gems/kamal-2.12.0/lib', pattern: 'registry' }],
+  ['relative .bundle source', 'Grep', { path: '.bundle/ruby/4.0.0/gems/kamal-2.12.0/lib', pattern: 'registry' }],
   ['a source glob', 'Glob', { pattern: '**/vendor/bundle/**/gems/kamal-2.12.0/lib/**/*.rb' }],
+  ['a .bundle source glob', 'Glob', { pattern: '**/.bundle/ruby/4.0.0/gems/kamal-2.12.0/lib/**/*.rb' }],
   ['a quoted source locator', 'Bash', { command: 'bundle show "kamal"' }],
   ['a bundled source locator', 'Bash', { command: 'bundle exec gem contents kamal' }],
   ['a literal-leading source read', 'Bash', { command: "sed -n '1,30p' /app/vendor/bundle/ruby/3.4.0/gems/kamal-2.12.0/lib/kamal.rb" }],
@@ -498,6 +501,7 @@ for (const [name, tool, tool_input] of [
   ['a gem with no local docset', 'Bash', { command: `ls ${gemDir('geneva_drive_admin', '0.6.0')}/lib` }],
   ['a gem that is not in this project', 'Read', { file_path: `${gemDir('sinatra', '4.1.1')}/lib/sinatra.rb` }],
   ['application code', 'Read', { file_path: '/home/x/app/models/library.rb' }],
+  ['Bundler project config', 'Read', { file_path: './.bundle/config' }],
   ['first-party gem code', 'Read', { file_path: '/repo/gems/payments/lib/payments.rb' }],
   ['first-party gem search', 'Grep', { path: 'gems/payments', pattern: 'def charge' }],
   ['a versioned first-party gem', 'Read', { file_path: '/repo/gems/kamal-2.12.0/lib/kamal.rb' }],
@@ -582,7 +586,7 @@ test('needs Node and POSH but not Ruby on the hook PATH', () => {
 
 test('redirects a search of the whole gem tree, where no single gem is named', () => {
   const dir = project('Gemfile.lock');
-  for (const root of [`${dir}/vendor/bundle`, '/opt/ruby/lib/ruby/gems', '/var/lib/gems/3.4.0']) {
+  for (const root of [`${dir}/vendor/bundle`, `${dir}/.bundle/ruby/4.0.0`, '/opt/ruby/lib/ruby/gems', '/var/lib/gems/3.4.0']) {
     const out = toolUse(dir, { pattern: 'def update_all', path: root }, { tool: 'Grep' });
     assert.equal(out.permissionDecision, 'deny');
     assert.match(out.permissionDecisionReason, /the installed source of the gems this project locks/);
