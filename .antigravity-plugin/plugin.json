@@ -1,0 +1,13 @@
+{
+  "name": "posh",
+  "displayName": "POSH",
+  "version": "1.4.0",
+  "description": "Version-matched Ruby, Rails, and gem API docs and guides.",
+  "author": {
+    "name": "KROONI B.V.",
+    "url": "https://poshtui.com"
+  },
+  "homepage": "https://poshtui.com",
+  "repository": "https://github.com/skatkov/posh-mcp",
+  "logo": "icon.png"
+}

@@ -809,7 +809,7 @@ test('every host manifest carries the released version', () => {
   const load = (file) => JSON.parse(fs.readFileSync(path.join(repo, file), 'utf8'));
   const { version } = load('package.json');
   assert.match(version, /^\d+\.\d+\.\d+(-[\w.]+)?$/);
-  for (const file of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json',
+  for (const file of ['.antigravity-plugin/plugin.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json',
     '.cursor-plugin/plugin.json', '.github/plugin/plugin.json', 'gemini-extension.json']) {
     assert.equal(load(file).version, version, file);
   }

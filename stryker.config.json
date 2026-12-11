@@ -9,6 +9,7 @@
     "pi-durable/posh.mjs",
     "hooks/posh-pre-tool-use.mjs",
     "hooks/posh-copilot-hook.mjs",
+    "hooks/posh-antigravity-hook.mjs",
     "evals/check-evidence.mjs"
   ],
   "ignorePatterns": ["/reports/**"],
