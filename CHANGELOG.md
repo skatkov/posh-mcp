@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — 2026-12-18
+
+- Rename Antigravity plugin MCP server from posh to docs
+- Add Antigravity PreInvocation hook for /posh mode commands
+- Add Antigravity native plugin and PreToolUse/SessionStart hooks
+- Fix .bundle gem path detection in lookup policy
+- Simplify package staging script and tests
+- Publish standalone pi-posh and pi-durable-posh npm packages (#20)
+
 ## 1.4.0 — 2026-12-10
 
 - Shorten plugin descriptions across manifests (#19)
