@@ -89,9 +89,23 @@ These libraries were chosen because they have recent breaking changes, new major
 | `context7` | 14/15 (93.3%) | 0 | **50.0s** | **0** | 0 | 2/15 (7) | 7/15 |
 | `githits` | **15/15 (100%)** | 0 | 70.5s | 7 | 0 | **0/15 (0)** | **6/15** |
 
+### Per-Call Lookup Latency (Claude + Codex JSONL Traces)
+
+Measured directly from tool-call start/end timestamps across completed non-control runs:
+
+| Lookup method | Calls measured | Median | Average | POSH speedup (Med / Avg) |
+| --- | ---: | ---: | ---: | ---: |
+| **`posh`** *(local SQLite MCP)* | 127 | **35ms** | **56ms** | — |
+| Hosted doc MCPs *(Context7 + GitHits combined)* | 192 | 511ms | 981ms | **14.6x** / **17.6x** |
+| Hosted doc MCPs *(isolated suites only)* | 157 | 523ms | 691ms | **14.9x** / **12.1x** |
+| Codex web search *(cached)* | 15 | ~1,500ms | ~1,500ms | **~21x** |
+| Claude web search / fetch | 16 | 6,656ms | 6,646ms | **238x** / **186x** |
+
+*Per-call isolated averages: POSH `36ms` (Claude) / `69ms` (Codex); Context7 `810ms` (Claude) / `740ms` (Codex); GitHits `448ms` (Claude) / `730ms` (Codex).*
+
 ### Head-to-Head Summary
 
-- **`posh` (full plugin):** Highest combined accuracy (**44/45** across all MCP runs), only MCP arm at **100% on exact method lookups (12/12)** and **100% on realistic coding (15/15)**, fastest local tool execution (~0.3s/task), and smallest Codex doc payloads (6.4–7.0 KB). Compared to bare `posh-mcp-only`, the full plugin ran faster overall (57.2s vs 60.5s), cut MCP calls on Claude (3.4 vs 5.8) and Antigravity (20.4 vs 23.4), cut Antigravity input tokens by 22% (439k vs 561k), and triggered 2 live `PreToolUse` redirects on Antigravity.
+- **`posh` (full plugin):** Highest combined accuracy (**44/45 = 97.8%** across all MCP runs, vs. **22/35 = 62.9%** for naked `baseline` across isolated + realistic), only MCP arm at **100% on exact method lookups (12/12)** and **100% on realistic coding (15/15)**, fastest local tool execution (**35ms** median per call, ~0.3s/task), and **81.6% smaller doc payloads** on exact method lookups (1.2–1.4 KB vs. Context7's 6.4–7.4 KB; **42–49% fewer input tokens** on Codex/Claude method lookups). Compared to bare `posh-mcp-only`, the full plugin ran faster overall (57.2s vs 60.5s), cut MCP calls on Claude (3.4 vs 5.8) and Antigravity (20.4 vs 23.4), cut Antigravity input tokens by 22% (439k vs 561k), and triggered 2 live `PreToolUse` redirects on Antigravity.
 - **`context7`:** Fastest average wall time (**17.4s** isolated, **50.0s** realistic), fewest MCP calls (**2.6–4.4/task**), and lowest token/cost overhead among MCP arms — but missed **3/12** exact method lookups on Codex (`ruby_llm`, `faraday`), failed Claude's realistic `ruby-llm-structured-agent` (`chat_class` vs `2.1.1`'s `chat_model`), and fell back to 6 web searches on Antigravity for `ruby_llm`.
 - **`githits`:** Passed **15/15** on realistic coding with 0 web fallbacks, but trailed on isolated accuracy (**26/30**, **10/12** method lookups), had the highest latency (**23.9s** isolated / **70.5s** realistic) and token/cost footprint, and hit **23 total MCP errors**.
 - **`baseline` / `baseline-web`:** Without web, `baseline` struggled on recent releases (**12/20** isolated). With web (`baseline-web`), isolated Q&A hit **20/20** at **26.7s avg** (31 web calls). In realistic coding with all built-in tools enabled, naked `baseline` scored **10/15** with **2 timeouts** (Claude `puma`, Antigravity `ruby_llm`), **22 web calls**, and **11/13** runs reading `vendor/bundle` (1/5 on Claude Opus).
