@@ -1,4 +1,6 @@
 # POSH plugins + MCP server
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-skatkov-posh-mcp-ccf3fa46/badge.svg)](https://www.tensorblock.co/mcp/servers/github-skatkov-posh-mcp-ccf3fa46)
+
 
 Agent plugins that give coding agents version-matched Ruby and gem
 documentation through [POSH](https://poshtui.com). POSH must be installed and
