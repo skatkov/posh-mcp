@@ -195,14 +195,18 @@ export async function poshRedirect(input) {
       row.ref.startsWith('gem:') && (!ref || row.ref === ref) && Array.isArray(row.kinds) && row.kinds.length);
     if (!library) return null;
 
-    const subject = ref ? `${ref} ${library.version}, the version this project locks` : 'the installed source of the gems this project locks';
-    const query = { query: '<symbol or page name>', project, ...(ref ? { ref } : {}) };
-    const read = { ref: '<returned document ref>', project };
-    const quotedProject = `'${project.replaceAll("'", "'\\''")}'`;
-    const cli = `posh search '<symbol>'${ref ? ` --ref ${ref}` : ''} --project ${quotedProject}`;
+    const subject = ref
+      ? `${ref} ${library.version}, the version this project locks (${library.kinds.join(', ')})`
+      : 'the installed source of the gems this project locks';
+    const cli = `posh search '<symbol>'${ref ? ` --ref ${ref}` : ''} --project '${project.replaceAll("'", "'\\''")}'`;
+    const browse = ref
+      ? `browse with POSH \`list\` (${JSON.stringify({ ref, project })})`
+      : `list installed gems with POSH \`docsets\` (${JSON.stringify({ project })})`;
     const reason = `POSH has local documentation for ${subject}.\n\n` +
-      `Use POSH's search tool with ${JSON.stringify(query)}, or \`${cli}\`, then read the returned document ref using ${JSON.stringify(read)}. For CLI reads, keep the same --project argument. Search for README or CHANGELOG for those pages.\n\n` +
-      'This redirect fires once per gem per session. If POSH cannot answer, retry the original call; it will go through. Source inspection remains available for implementation details and debugging.\n';
+      `1. Search with POSH \`search\`: ${JSON.stringify({ query: '<symbol or page name>', project, ...(ref ? { ref } : {}) })} (CLI: \`${cli}\`)\n` +
+      `2. Read a returned ref with POSH \`read\`: ${JSON.stringify({ ref: '<returned document ref>', project })} (keep \`--project\` on CLI)\n` +
+      `3. If search misses, ${browse} or search for README or CHANGELOG; use \`outline\` on long docs.\n\n` +
+      'Query POSH first. If POSH cannot answer, retry the original call; source inspection remains available for implementation details and debugging.\n';
     // Claim atomically only after the reason is ready; failures must not consume the redirect.
     fs.mkdirSync(path.dirname(marker), { recursive: true });
     fs.mkdirSync(marker);

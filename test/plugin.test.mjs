@@ -602,10 +602,10 @@ test('gem-tree redirects have their own marker and give an unfiltered, project-p
   });
   const reason = out.permissionDecisionReason;
   assert.match(fs.readdirSync(path.join(data, 'nudged'))[0], /^tree\.[a-f0-9]{64}\.gem-tree$/);
-  assert.deepEqual(JSON.parse(reason.match(/search tool with (\{.*?\}), or/)[1]), {
+  assert.deepEqual(JSON.parse(reason.match(/POSH `search`: (\{.*?\}) \(CLI:/)[1]), {
     query: '<symbol or page name>', project: cwd,
   });
-  const cli = reason.match(/or `(.+?)`, then/)[1];
+  const cli = reason.match(/POSH `search`: .*?\(CLI: `(.+?)`\)/)[1];
   const args = execFileSync('/bin/sh', ['-c', `posh() { printf '%s\\n' "$@"; }\n${cli}`], { encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(args, ['search', '<symbol>', '--project', cwd]);
 });
@@ -959,14 +959,14 @@ test('keeps search and read in the resolved project and shell-quotes the CLI pat
     tool: 'Bash', env: { FAKE_POSH_PROJECT_JSON: JSON.stringify(root) },
   });
   const reason = out.permissionDecisionReason;
-  assert.deepEqual(JSON.parse(reason.match(/search tool with (\{.*?\}), or/)[1]), {
+  assert.deepEqual(JSON.parse(reason.match(/POSH `search`: (\{.*?\}) \(CLI:/)[1]), {
     query: '<symbol or page name>', project: root, ref: 'gem:kamal',
   });
-  assert.deepEqual(JSON.parse(reason.match(/ref using (\{.*?\})\./)[1]), {
+  assert.deepEqual(JSON.parse(reason.match(/POSH `read`: (\{.*?\}) \(keep/)[1]), {
     ref: '<returned document ref>', project: root,
   });
-  assert.match(reason, /retry the original call; it will go through/);
-  const cli = reason.match(/or `(.+?)`, then/)[1];
+  assert.match(reason, /Query POSH first\. If POSH cannot answer, retry the original call/);
+  const cli = reason.match(/POSH `search`: .*?\(CLI: `(.+?)`\)/)[1];
   const args = execFileSync('/bin/sh', ['-c', `posh() { printf '%s\\n' "$@"; }\n${cli}`], { encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(args, ['search', '<symbol>', '--ref', 'gem:kamal', '--project', root]);
 });
