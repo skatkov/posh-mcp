@@ -85,6 +85,8 @@ text, and atomic retry markers. The adapters only translate their host contracts
   strict protojson responses (`injectSteps` or `{ "decision": "deny", "reason": ... }`)
   registered via the root [`hooks.json`](hooks.json) and
   [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json).
+  [`mcp_config.json`](mcp_config.json) marks `search` and `read` eager so
+  Antigravity can invoke them directly without a lazy schema-loading turn.
 - [`pi/posh.mjs`](pi/posh.mjs) is a Pi package extension (`pi install npm:pi-posh`
   or `pi install git:github.com/skatkov/posh-mcp`). It registers the six `posh_*` tools over the
   local `posh` CLI via [`shared/posh-tools.mjs`](shared/posh-tools.mjs), sets the
