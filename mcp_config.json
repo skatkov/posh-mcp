@@ -2,7 +2,11 @@
   "mcpServers": {
     "docs": {
       "command": "posh",
-      "args": ["mcp"]
+      "args": ["mcp"],
+      "tools": {
+        "search": { "eager": true },
+        "read": { "eager": true }
+      }
     }
   }
 }

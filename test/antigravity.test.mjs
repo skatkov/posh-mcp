@@ -68,7 +68,11 @@ test('Antigravity native plugin ships manifest, MCP config, skill, and root hook
   assert.equal(antigravityManifest.name, 'posh');
   assert.ok(fs.existsSync(path.join(repo, antigravityManifest.logo)));
   assert.ok(fs.existsSync(path.join(repo, 'skills/posh/SKILL.md')));
-  assert.deepEqual(mcp.mcpServers.docs, { command: 'posh', args: ['mcp'] });
+  assert.deepEqual(mcp.mcpServers.docs, {
+    command: 'posh',
+    args: ['mcp'],
+    tools: { search: { eager: true }, read: { eager: true } },
+  });
 
   // Root hooks.json uses named hooks at top level (no outer "hooks" wrapper).
   assert.deepEqual(Object.keys(antigravityHooks), ['posh']);

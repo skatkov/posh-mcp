@@ -192,7 +192,7 @@ describe('redirect policy', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "posh-policy-team's-$HOME-"));
   const bin = path.join(root, 'bin');
   const input = { cwd: root, session_id: 'policy', tool_name: 'Bash', tool_input: { command: 'bundle show kamal' } };
-  const library = { ref: 'gem:kamal', version: '2.12.0', kinds: ['rdoc'] };
+  const library = { ref: 'gem:kamal', version: '2.12.0', kinds: ['rdoc', 'guide'] };
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(root, 'Gemfile.lock'), '');
   fs.writeFileSync(path.join(bin, 'posh'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_POSH_CALLS"\nprintf "%s" "$FAKE_POSH_RESPONSE"\n', { mode: 0o755 });
@@ -212,17 +212,23 @@ describe('redirect policy', () => {
       assert.deepEqual(fs.readFileSync(path.join(root, 'calls'), 'utf8').trim().split('\n'), [
         'docsets', '--json', '--project', root, ...(ref ? ['--filter', ref] : []),
       ]);
-      assert.match(reason, ref ? /gem:kamal 2\.12\.0, the version this project locks/ : /the installed source of the gems this project locks/);
-      assert.deepEqual(JSON.parse(reason.match(/search tool with (\{.*?\}), or/)[1]), {
+      assert.match(reason, ref ? /gem:kamal 2\.12\.0, the version this project locks \(rdoc, guide\)/ : /the installed source of the gems this project locks/);
+      assert.deepEqual(JSON.parse(reason.match(/POSH `search`: (\{.*?\}) \(CLI:/)[1]), {
         query: '<symbol or page name>', project: root, ...(ref ? { ref } : {}),
       });
-      assert.deepEqual(JSON.parse(reason.match(/ref using (\{.*?\})\./)[1]), {
+      assert.deepEqual(JSON.parse(reason.match(/POSH `read`: (\{.*?\}) \(keep/)[1]), {
         ref: '<returned document ref>', project: root,
       });
-      const cli = reason.match(/or `(.+?)`, then/)[1];
+      const cli = reason.match(/POSH `search`: .*?\(CLI: `(.+?)`\)/)[1];
       const args = execFileSync('/bin/sh', ['-c', `posh() { printf '%s\\n' "$@"; }\n${cli}`], { encoding: 'utf8' }).trim().split('\n');
       assert.deepEqual(args, ['search', '<symbol>', ...(ref ? ['--ref', ref] : []), '--project', root]);
-      assert.match(reason, /retry the original call; it will go through/);
+      if (ref) {
+        assert.deepEqual(JSON.parse(reason.match(/POSH `list` \((\{.*?\})\)/)[1]), { ref, project: root });
+      } else {
+        assert.deepEqual(JSON.parse(reason.match(/POSH `docsets` \((\{.*?\})\)/)[1]), { project: root });
+      }
+      assert.match(reason, /Query POSH first\. If POSH cannot answer, retry the original call/);
+      assert.doesNotMatch(reason, /This redirect fires once per gem per session/);
       assert.equal(await poshRedirect({ ...input, tool_input }), null);
     }
     const markers = fs.readdirSync(path.join(process.env.PLUGIN_DATA, 'nudged'));
