@@ -1,4 +1,5 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "posh",
   "displayName": "POSH",
   "version": "1.6.0",
@@ -9,5 +10,12 @@
   },
   "homepage": "https://poshtui.com",
   "repository": "https://github.com/skatkov/posh-mcp",
-  "logo": "icon.png"
+  "license": "MIT",
+  "keywords": ["ruby", "rails", "documentation", "mcp"],
+  "logo": "icon.png",
+  "suggestedPrompts": [
+    "Check the POSH docs before changing this Rails code.",
+    "Find what changed in this gem's changelog for our version.",
+    "Show which Ruby and gem docs POSH has for this project."
+  ]
 }
