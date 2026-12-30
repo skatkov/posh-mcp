@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 — 2026-12-30
+
+- Improve PreToolUse redirect guidance and enable eager Antigravity POSH tools (#24)
+- Add POSH vs GitHits vs Context7 comparison benchmarks (#18)
+
 ## 1.5.0 — 2026-12-18
 
 - Rename Antigravity plugin MCP server from posh to docs
