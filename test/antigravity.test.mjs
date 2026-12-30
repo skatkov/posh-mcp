@@ -65,7 +65,13 @@ async function runAntigravity(event, cwd, input = {}, extraEnv = {}) {
 
 test('Antigravity native plugin ships manifest, MCP config, skill, and root hooks.json schema', () => {
   const mcp = JSON.parse(fs.readFileSync(path.join(repo, 'mcp_config.json'), 'utf8'));
+  assert.equal(antigravityManifest.$schema, 'https://antigravity.google/schemas/v1/plugin.json');
   assert.equal(antigravityManifest.name, 'posh');
+  assert.equal(antigravityManifest.license, 'MIT');
+  assert.deepEqual(antigravityManifest.keywords, ['ruby', 'rails', 'documentation', 'mcp']);
+  assert.ok(Array.isArray(antigravityManifest.suggestedPrompts));
+  assert.ok(antigravityManifest.suggestedPrompts.length >= 1 && antigravityManifest.suggestedPrompts.length <= 3);
+  assert.ok(antigravityManifest.suggestedPrompts.every((p) => typeof p === 'string' && p.trim().length > 0));
   assert.ok(fs.existsSync(path.join(repo, antigravityManifest.logo)));
   assert.ok(fs.existsSync(path.join(repo, 'skills/posh/SKILL.md')));
   assert.deepEqual(mcp.mcpServers.docs, {
